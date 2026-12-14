@@ -796,8 +796,8 @@ def test_native_tool_schemas_and_pi_bridge_http_callback() -> None:
     assert expert_extra_builtins("planning") == ("ls", "find", "grep")
     assert expert_extra_builtins("prd_spec") == ("ls", "find", "grep")
     assert expert_extra_builtins("experiment") == ("ls", "find", "grep")
-    assert expert_extra_builtins("implementation") == ()
-    assert expert_extra_builtins("qa") == ()
+    assert expert_extra_builtins("implementation") == ("ls", "find", "grep")
+    assert expert_extra_builtins("qa") == ("ls", "find", "grep")
 
     plan_sess = PiRPCSession(
         Settings(context_window=65536, max_tokens=8192),
@@ -1117,3 +1117,9 @@ def test_rerun_events_max_reruns_cap_and_replay_with_pi_builtins(tmp_path) -> No
     assert seen_calls == ["board"]
     assert all((d.args or {}).get("_handled") for d in deltas if d.kind in {"tool_start", "tool_end"})
     assert run_dir.is_dir()
+
+    board = SharedBoard(tmp_path / "board_norm", EventLog("bn", tmp_path / "board_norm"))
+    board.write("implementation", "brief", "binding spec")
+    assert "binding spec" in board.read("implementation/brief")
+    assert "binding spec" in board.read("implementation", "implementation/brief.md")
+    assert "binding spec" in board.read("board/implementation/brief.md")

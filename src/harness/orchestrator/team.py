@@ -19,7 +19,7 @@ from .board import SharedBoard
 from .tasks import TaskTracker
 from .tools import expert_exclude_tools, expert_extra_builtins, expert_tools, format_tool_output
 
-MAX_EXPERT_TOOL_ROUNDS = 12
+MAX_EXPERT_TOOL_ROUNDS = 30
 __all__ = ["ExpertThread", "TeamManager", "MAX_EXPERT_TOOL_ROUNDS"]
 
 
@@ -85,14 +85,16 @@ class TeamManager:
         lines = [
             f"You are {name} ({spec.name} expert). {spec.role_summary}",
             "Ground every claim in a real source, tool result, or file.",
+            "Your cwd is the run's workdir. Saved stage artifacts live in ../artifacts/ "
+            "(plan.md, prd.md, spec.md, implementation.md, qa.md); read shared board notes via board(action='read') or ../board/.",
         ]
         if spec.name in {"planning", "prd_spec", "experiment"}:
             lines.append("Use read, ls, find, and grep to inspect local files inside allowed roots.")
         elif spec.name == "implementation":
-            lines.append("Use read, edit, and write tools to build files in the workdir.")
+            lines.append("Use ls, find, grep, read, edit, and write tools to build files in the workdir.")
         elif spec.name == "qa":
             lines.append(
-                "Inspect workdir files with read, run verification tests/commands with bash/powershell, "
+                "Inspect workdir files with ls, find, grep, and read, run verification tests/commands with bash/powershell, "
                 "and report observed output in your reply (the orchestrator saves artifacts)."
             )
         if owned_files:

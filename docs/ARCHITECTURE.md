@@ -36,8 +36,8 @@ Native JSON-Schema tool definitions registered into Pi via `pi.registerTool(...)
   - `planning`: Pi `read`, `ls`, `find`, `grep` (confined to `HARNESS_READ_ROOTS`) + custom `tasks`, `board`, `web`.
   - `prd_spec`: Pi `read`, `ls`, `find`, `grep` + custom `tasks`, `board`, `web`, `run_spike`.
   - `experiment`: Pi `read`, `ls`, `find`, `grep` + custom `tasks`, `board`, `run_spike`.
-  - `implementation`: Pi `read`, `edit`, `write` (confined to `HARNESS_WORKDIR` + `HARNESS_OWNED_FILES`) + custom `tasks`, `board`.
-  - `qa`: Pi `read`, `bash`/`powershell` (confined reads, `--exclude-tools edit,write`) + custom `tasks`, `board`.
+  - `implementation`: Pi `read`, `ls`, `find`, `grep`, `edit`, `write` (confined to `HARNESS_WORKDIR` + `HARNESS_OWNED_FILES` / `HARNESS_READ_ROOTS`) + custom `tasks`, `board`.
+  - `qa`: Pi `read`, `ls`, `find`, `grep`, `bash`/`powershell` (confined reads, `--exclude-tools edit,write`) + custom `tasks`, `board`.
   - `auditor` / `friction`: `--no-builtin-tools` (read-only evaluation over supplied context).
 - `pi.on("tool_call")` enforces `HARNESS_MAX_TOOL_CALLS`, `HARNESS_WORKDIR`, `HARNESS_OWNED_FILES`, and `HARNESS_READ_ROOTS`; `pi.on("tool_result")` and `format_tool_output()` attach live step/tool-call budget and elapsed-time signals.
 
@@ -94,7 +94,7 @@ Sanitizes `stage` and `section` to `[a-z0-9_-]` so path traversal is impossible 
   - `deep`: `orchestrator`, `auditor`, `prd_spec` (`prd`/`spec`)
   - `balanced`: `implementation`, `qa`, `experiment`
   - `fast`: `planning`, `friction`
-- Configurable runtime budgets & timeouts in `Settings` (all overridable via `HARNESS_*` env vars and `/api/config`): `max_reruns` (`2`), `max_steps` (`36`), `max_expert_tool_calls` (`12`), `smoke_timeout_s` (`60.0`), `spike_timeout_s` (`20.0`), `web_timeout_s` (`15.0`), `context_window` (`128000`), `max_tokens` (`16384`).
+- Configurable runtime budgets & timeouts in `Settings` (all overridable via `HARNESS_*` env vars and `/api/config`): `max_reruns` (`2`), `max_steps` (`80`), `max_expert_tool_calls` (`30`), `smoke_timeout_s` (`60.0`), `spike_timeout_s` (`20.0`), `web_timeout_s` (`15.0`), `context_window` (`128000`), `max_tokens` (`16384`).
 
 ### 7. `src/harness/orchestrator/team.py`
 ```python

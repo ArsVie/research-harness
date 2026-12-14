@@ -147,8 +147,8 @@ Key environment variables (all optional, with defaults in [src/harness/config.py
 | `HARNESS_ROLE_TIERS` / `HARNESS_TIER_MODELS` / `HARNESS_TIER_EFFORTS` | — | Comma-separated `k=v` or JSON overrides |
 | `HARNESS_AUTO_RERUN` | `false` | Auto-retry semantic audit failures without pausing (`true` by default in `run`) |
 | `HARNESS_MAX_RERUNS` | `2` | Maximum automatic stage retries before requiring user approval |
-| `HARNESS_MAX_STEPS` | `36` | Orchestrator tool-call step budget per turn |
-| `HARNESS_MAX_EXPERT_TOOL_CALLS` | `12` | Per-turn tool-call budget for each expert thread |
+| `HARNESS_MAX_STEPS` | `80` | Orchestrator tool-call step budget per turn |
+| `HARNESS_MAX_EXPERT_TOOL_CALLS` | `30` | Per-turn tool-call budget for each expert thread |
 | `HARNESS_SMOKE_TIMEOUT_S` / `HARNESS_SPIKE_TIMEOUT_S` / `HARNESS_WEB_TIMEOUT_S` | `60` / `20` / `15` | Subprocess & web request timeouts (seconds) |
 | `HARNESS_CONTEXT_WINDOW` / `HARNESS_MAX_TOKENS` | `128000` / `16384` | Context and output token limits for custom/local endpoints |
 | `HARNESS_ENABLE_FRICTION_AUDIT` | `false` | Automatically condense run friction & lessons into SQLite memory |

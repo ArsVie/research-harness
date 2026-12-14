@@ -1,9 +1,49 @@
+import http from "node:http";
 import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 function isWithin(root: string, target: string): boolean {
   const rel = path.relative(root, target);
   return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+function postBridge(
+  bridgeUrl: string,
+  token: string,
+  payload: unknown,
+  signal?: AbortSignal,
+): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const body = Buffer.from(JSON.stringify(payload), "utf-8");
+    const req = http.request(
+      bridgeUrl,
+      {
+        method: "POST",
+        timeout: 0,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": body.length,
+          Authorization: `Bearer ${token}`,
+        },
+        signal,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        res.on("end", () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString("utf-8")));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      },
+    );
+    req.setTimeout(0);
+    req.on("error", reject);
+    req.write(body);
+    req.end();
+  });
 }
 
 export default function (pi: ExtensionAPI) {
@@ -92,16 +132,12 @@ export default function (pi: ExtensionAPI) {
       description: t.description,
       parameters: t.parameters,
       async execute(_id, params, signal) {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ tool: t.name, args: params ?? {} }),
+        const data = await postBridge(
+          url,
+          token,
+          { tool: t.name, args: params ?? {} },
           signal,
-        });
-        const data = await res.json();
+        );
         const text =
           typeof data.result === "string"
             ? data.result

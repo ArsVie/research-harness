@@ -41,6 +41,24 @@ class SharedBoard:
         return path
 
     def read(self, stage: str | None = None, section: str | None = None) -> str:
+        if stage:
+            raw_stage = stage.strip().lstrip("./")
+            if raw_stage.startswith("board/"):
+                raw_stage = raw_stage[len("board/"):]
+            if "/" in raw_stage and not section:
+                raw_stage, _, section = raw_stage.partition("/")
+            stage = raw_stage
+        if section:
+            raw_sec = section.strip().lstrip("./")
+            if raw_sec.startswith("board/"):
+                raw_sec = raw_sec[len("board/"):]
+            if stage and raw_sec.lower().startswith(f"{_slug(stage)}/"):
+                raw_sec = raw_sec.split("/", 1)[1]
+            elif "/" in raw_sec:
+                raw_sec = raw_sec.rsplit("/", 1)[-1]
+            if raw_sec.lower().endswith(".md"):
+                raw_sec = raw_sec[:-3]
+            section = raw_sec
         if stage and section:
             path = self.root / _slug(stage) / f"{_slug(section)}.md"
             return path.read_text(encoding="utf-8") if path.is_file() else ""

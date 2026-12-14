@@ -181,7 +181,7 @@
 			viewBox="0 0 420 {graph.height}"
 			preserveAspectRatio="xMidYMid meet"
 			role="img"
-			aria-label="Swarm topology: orchestrator, worker stages and auditor verdicts"
+			aria-label="Team topology: orchestrator, worker stages and auditor verdicts"
 		>
 
 			{#each graph.stageNodes as stage (stage.stage)}

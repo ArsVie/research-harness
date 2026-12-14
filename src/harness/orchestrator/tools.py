@@ -163,8 +163,8 @@ _ROLE_EXTRA_BUILTINS: dict[str, tuple[str, ...]] = {
     "planning": ("ls", "find", "grep"),
     "prd_spec": ("ls", "find", "grep"),
     "experiment": ("ls", "find", "grep"),
-    "implementation": (),
-    "qa": (),
+    "implementation": ("ls", "find", "grep"),
+    "qa": ("ls", "find", "grep"),
 }
 
 

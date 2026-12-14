@@ -419,10 +419,10 @@
 								? 'bg-foreground/8 font-medium text-foreground'
 								: 'text-muted-foreground'
 						]}
-						title="Toggle Swarm pane (Alt+S)"
+						title="Toggle Team pane (Alt+S)"
 						onclick={() => swarmStore.togglePane()}
 					>
-						Swarm
+						Team
 					</button>
 				</div>
 			</div>

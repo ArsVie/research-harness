@@ -59,7 +59,7 @@
 	<button
 		type="button"
 		class="fixed inset-0 z-30 bg-foreground/20 backdrop-blur-[1px] lg:hidden"
-		aria-label="Close swarm pane"
+		aria-label="Close team pane"
 		onclick={() => swarmStore.togglePane()}
 	></button>
 
@@ -67,14 +67,14 @@
 		class="relative flex h-dvh shrink-0 flex-col border-l border-border bg-background max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-h-dvh max-lg:w-full! max-lg:max-w-[520px] max-lg:shadow-2xl lg:sticky lg:top-0 lg:w-[var(--swarm-width)]"
 		style:--swarm-width="{swarmStore.paneWidth}px"
 		style:width="{swarmStore.paneWidth}px"
-		aria-label="Research Harness swarm pane"
+		aria-label="Research Harness team pane"
 	>
 
 		<button
 			type="button"
 			class="absolute inset-y-0 left-0 z-10 hidden w-1.5 cursor-col-resize border-0 bg-transparent p-0 hover:bg-border focus-visible:bg-border lg:block"
-			aria-label="Resize swarm pane"
-			title="Drag to resize the swarm pane"
+			aria-label="Resize team pane"
+			title="Drag to resize the team pane"
 			onpointerdown={startResize}
 			onpointermove={onResize}
 			onpointerup={stopResize}
@@ -120,7 +120,7 @@
 					variant="ghost"
 					size="icon-sm"
 					class="shrink-0"
-					aria-label="Close swarm pane"
+					aria-label="Close team pane"
 					onclick={() => swarmStore.togglePane()}
 				>
 					<X />
