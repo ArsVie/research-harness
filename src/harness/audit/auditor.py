@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,8 +15,10 @@ _FINDING = re.compile(r"^\s*(planning|prd_spec|implementation|qa)\s*:\s*(.+)$", 
 _FINDING_TIER = re.compile(
     r"^\s*(planning|prd_spec|implementation|qa)\s*\|\s*(BLOCK|WARN)\s*\|\s*(.+)$", re.I
 )
-_STAGE_BLOCK = re.compile(r"^\s*BLOCK\s*\|\s*([^|]+?)(?:\s*\|\s*FIX:\s*(.+))?$", re.I)
+_STAGE_BLOCK = re.compile(r"^\s*BLOCK\s*\|\s*(.+)$", re.I)
 _STAGE_WARN = re.compile(r"^\s*WARN\s*\|\s*(.+)$", re.I)
+_STAGE_PASS = re.compile(r"^\s*(?:PASS|NONE)(?:\b|\s*$)", re.I)
+_FIX_SPLIT = re.compile(r"\s*\|\s*FIX\s*:\s*", re.I)
 _STAGE_SYSTEM = """You are an independent stage auditor. Judge the supplied stage artifact strictly on that stage's scope against the verbatim user request, evidence excerpts, spike outputs, and recalled memories.
 Reply PASS if it holds; otherwise output one line per finding:
 BLOCK | <concrete defect> | FIX: <exact actionable fix instruction for the producer>
@@ -98,7 +101,8 @@ class Auditor:
         recalled_memory: str = "",
         parent_id: str | None = None,
     ) -> AuditVerdict:
-        violations, warnings = check_stage_deterministic(
+        violations, warnings = await asyncio.to_thread(
+            check_stage_deterministic,
             stage,
             user_prompt=user_prompt,
             artifacts=artifacts,
@@ -137,33 +141,53 @@ class Auditor:
         notes = ""
         fixes: list[str] = []
         if self.session_factory and getattr(self.settings, "llm_audit", True):
-            notes = await self._llm_stage_audit(
-                stage,
-                user_prompt,
-                artifacts,
-                workdir,
-                evidence_block,
-                source_excerpts,
-                spike_summaries,
-                recalled_memory,
-            )
-            for line in notes.splitlines():
-                if match := _STAGE_BLOCK.match(line):
-                    reason = match.group(1).strip()
-                    violations.append(f"llm: {reason}")
-                    fixes.append(f"- {match.group(2).strip()}" if match.group(2) else f"- {reason}")
-                elif match := _STAGE_WARN.match(line):
-                    warnings.append(f"llm: {match.group(1).strip()}")
-                elif match := _FINDING_TIER.match(line):
-                    tier, reason = match.group(2).upper(), match.group(3).strip()
-                    if tier == "BLOCK":
+            try:
+                notes = await self._llm_stage_audit(
+                    stage,
+                    user_prompt,
+                    artifacts,
+                    workdir,
+                    evidence_block,
+                    source_excerpts,
+                    spike_summaries,
+                    recalled_memory,
+                )
+            except Exception as exc:
+                msg = f"llm: auditor model error: {type(exc).__name__}: {exc}"
+                violations.append(msg)
+                fixes.append(f"- Retry stage audit after resolving model error: {exc}")
+            else:
+                explicit_pass = False
+                for raw_line in notes.splitlines():
+                    line = re.sub(r"^\s*(?:[-*]\s+)?\*{0,2}", "", raw_line).strip()
+                    line = re.sub(r"\*{1,2}(\s*\|)", r"\1", line)
+                    if not line:
+                        continue
+                    if _STAGE_PASS.match(line):
+                        explicit_pass = True
+                    elif match := _STAGE_BLOCK.match(line):
+                        body = match.group(1).strip()
+                        parts_fix = _FIX_SPLIT.split(body, maxsplit=1)
+                        reason = parts_fix[0].strip()
+                        fix = parts_fix[1].strip() if len(parts_fix) == 2 else ""
                         violations.append(f"llm: {reason}")
-                        fixes.append(f"- {reason}")
-                    else:
-                        warnings.append(f"llm: {reason}")
-                elif match := _FINDING.match(line):
-                    violations.append(f"llm: {match.group(2).strip()}")
-                    fixes.append(f"- {match.group(2).strip()}")
+                        fixes.append(f"- {fix}" if fix else f"- {reason}")
+                    elif match := _STAGE_WARN.match(line):
+                        warnings.append(f"llm: {match.group(1).strip()}")
+                    elif match := _FINDING_TIER.match(line):
+                        tier, reason = match.group(2).upper(), match.group(3).strip()
+                        if tier == "BLOCK":
+                            violations.append(f"llm: {reason}")
+                            fixes.append(f"- {reason}")
+                        else:
+                            warnings.append(f"llm: {reason}")
+                    elif match := _FINDING.match(line):
+                        violations.append(f"llm: {match.group(2).strip()}")
+                        fixes.append(f"- {match.group(2).strip()}")
+                if not violations and not explicit_pass and not warnings:
+                    snippet = " ".join(notes.split())[:200] or "(empty reply)"
+                    violations.append(f"llm: auditor returned non-PASS verdict: {snippet}")
+                    fixes.append(f"- Resolve auditor feedback and re-audit stage '{stage}': {snippet}")
 
         fix_prompt = "\n".join(fixes)
         verdict = AuditVerdict(
@@ -233,16 +257,35 @@ class Auditor:
             trimmed or "(missing)",
         ]
         if stage == "implementation":
-            files = (
+            if prd := artifacts.get("prd", "").strip():
+                parts.append(f"## PRD reference\n{prd[:6000]}")
+            if spec := artifacts.get("spec", "").strip():
+                parts.append(f"## Spec reference\n{spec[:8000]}")
+            file_paths = (
                 sorted(
-                    str(p.relative_to(workdir))
+                    p
                     for p in workdir.rglob("*")
                     if p.is_file() and "__pycache__" not in p.parts
                 )
                 if workdir.is_dir()
                 else []
             )
-            parts.append("## Workdir files\n" + ("\n".join(files) or "(none)"))
+            rel_names = [str(p.relative_to(workdir)) for p in file_paths]
+            parts.append("## Workdir files\n" + ("\n".join(rel_names) or "(none)"))
+            code_budget = 16000
+            excerpts: list[str] = []
+            for p, rel in zip(file_paths, rel_names):
+                if code_budget <= 0:
+                    break
+                try:
+                    raw = p.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                chunk = raw[: min(4000, code_budget)]
+                excerpts.append(f"### {rel}\n{chunk}")
+                code_budget -= len(chunk)
+            if excerpts:
+                parts.append("## Workdir source excerpts\n" + "\n\n".join(excerpts))
         selected_evidence = _select_evidence(trimmed, evidence_block, source_excerpts)
         parts.append(f"## Web evidence excerpts\n{selected_evidence or '(none)'}")
         parts.append("## Spike summaries\n" + ("\n".join(spike_summaries) if spike_summaries else "(none)"))

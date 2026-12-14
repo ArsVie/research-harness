@@ -270,9 +270,19 @@ class TeamManager:
                     }
                 dest = self.ctx.workdir / target
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                if tool == "edit" and dest.is_file() and "oldText" in args:
+                if tool == "edit" and dest.is_file():
                     cur = dest.read_text(encoding="utf-8")
-                    body = cur.replace(str(args["oldText"]), str(args.get("newText", "")), 1)
+                    if isinstance(args.get("edits"), list):
+                        body = cur
+                        for ed in args["edits"]:
+                            if isinstance(ed, dict) and "oldText" in ed:
+                                body = body.replace(str(ed["oldText"]), str(ed.get("newText", "")), 1)
+                    elif "oldText" in args:
+                        body = cur.replace(str(args["oldText"]), str(args.get("newText", "")), 1)
+                    elif "content" in args:
+                        body = str(args["content"]).rstrip("\n") + "\n"
+                    else:
+                        return {"ok": False, "error": "edit requires oldText/newText or edits list"}
                 else:
                     body = str(args.get("content", "")).rstrip("\n") + "\n"
                 dest.write_text(body, encoding="utf-8")

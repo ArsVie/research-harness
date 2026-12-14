@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 import ast
+import os
 import re
 import shlex
 import subprocess
 import sys
 from pathlib import Path
+
+_SECRET_ENV = re.compile(r"(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_CREDENTIAL|API_KEY|AUTH)$", re.I)
+_QA_FAIL = re.compile(
+    r"(?:\bexit(?:\s+code|ed)?\s*[:=]?\s*[1-9]\d*\b|\b[1-9]\d*\s+(?:tests?\s+)?(?:failed|failures?)\b|(?:^|\s)(?:FAILED|FAIL:)\b)"
+)
+_QA_ZERO_FAIL = re.compile(r"\b0\s+failed\b", re.I)
+
+
+def _safe_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not _SECRET_ENV.search(k)}
 
 _INFERENCE = re.compile(r"inference\([^)]+\)\s*[:\-]?\s*\S", re.I)
 _REFUSAL = re.compile(r"\b(cannot|can't|can not|unable|no puedo|no es posible)\b", re.I)
@@ -90,6 +101,10 @@ def check_stage_deterministic(
             w in qa_md.lower() for w in ("exit", "pass", "ok", "verified", "test", "transcript", "smoke")
         ):
             violations.append("qa: missing observed execution / verification result")
+        elif qa_md.strip():
+            scrubbed = _QA_ZERO_FAIL.sub("", qa_md)
+            if match := _QA_FAIL.search(scrubbed):
+                violations.append(f"qa: report contains failure/non-zero exit ({match.group(0).strip()})")
     else:
         violations.append(f"unknown stage: {stage}")
     return violations, warnings
@@ -139,6 +154,7 @@ def check_runnable_mvp(workdir: Path, impl_md: str = "", *, timeout_s: float = 6
         proc = subprocess.run(
             command,
             cwd=workdir,
+            env=_safe_env(),
             capture_output=True,
             text=True,
             timeout=timeout_s,

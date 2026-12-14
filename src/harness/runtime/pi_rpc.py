@@ -58,6 +58,7 @@ class PiRPCSession:
         self.max_tool_calls = int(max_tool_calls)
         self.last_reply: Reply | None = None
         self._proc: asyncio.subprocess.Process | None = None
+        self._retrying: bool = False
         self._server: asyncio.AbstractServer | None = None
         self._closing = False
         self._bridge_url = ""
@@ -321,8 +322,21 @@ class PiRPCSession:
                 text=str(msg.get("result") or "")[:500],
                 agent=self.role,
             ))
+        elif kind == "auto_retry_start":
+            self._retrying = True
+        elif kind == "auto_retry_end":
+            self._retrying = False
+            if msg.get("success") is False:
+                self._fail(RuntimeError(str(msg.get("finalError") or "model auto-retry failed")))
         elif kind == "agent_end":
-            self._final_text = _last_assistant_text(msg.get("messages") or [])
+            messages = msg.get("messages") or []
+            if err := _last_assistant_error(messages):
+                if not self._retrying:
+                    self._fail(RuntimeError(err))
+                return
+            if self._retrying:
+                return
+            self._final_text = _last_assistant_text(messages)
             self._finish_turn()
 
     def _resolve(self, msg: dict[str, Any]) -> None:
@@ -358,6 +372,15 @@ class PiRPCSession:
         if self._turn and not self._turn.done():
             self._turn.set_exception(error)
             self._queue.put_nowait(None)
+
+
+def _last_assistant_error(messages: list[dict[str, Any]]) -> str:
+    for message in reversed(messages):
+        if message.get("role") == "assistant":
+            if message.get("stopReason") == "error" or message.get("errorMessage"):
+                return str(message.get("errorMessage") or "model request failed")
+            return ""
+    return ""
 
 
 def _last_assistant_text(messages: list[dict[str, Any]]) -> str:

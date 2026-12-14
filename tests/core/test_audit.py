@@ -435,3 +435,148 @@ def test_experiment_runner_strips_exp_prefix_and_uses_workdir_cwd(tmp_path, monk
         assert Path(outcomes[0].stdout.strip()).resolve() == (tmp_path / run_dir / "workdir").resolve()
     finally:
         events.close()
+
+
+def test_auditor_fails_closed_on_empty_unparseable_bold_pipe_and_model_error(tmp_path) -> None:
+    run_dir = tmp_path / "run"
+    workdir = run_dir / "workdir"
+    workdir.mkdir(parents=True)
+    (workdir / "app.py").write_text("print('hi')\n", encoding="utf-8")
+    events = EventLog("run-fail-closed", run_dir)
+    replies = ["", "FAIL: missing tests", "**BLOCK** | a | b broken | FIX: fix a and b"]
+
+    def make_factory(text: str | Exception):
+        def factory(settings, *, role="", **_kwargs):
+            if isinstance(text, Exception):
+                raise text
+            return FakeSession(lambda *_: text, role=role)
+        return factory
+
+    base = dict(
+        user_prompt="Build app",
+        artifacts={
+            "prd": "Build app\n## Requirements\nMust print hi.",
+            "spec": "Build app\n## Spec\nModule app.py.",
+            "implementation": "Build app\nSMOKE_CMD: python app.py",
+        },
+        workdir=workdir,
+    )
+    try:
+        for bad in replies:
+            auditor = Auditor(make_factory(bad), Settings(enable_web_search=False), events)
+            v = asyncio.run(auditor.audit_stage("implementation", **base))
+            assert v.ok is False, bad
+            assert v.violations
+        err_auditor = Auditor(make_factory(RuntimeError("401 Unauthorized")), Settings(enable_web_search=False), events)
+        v_err = asyncio.run(err_auditor.audit_stage("implementation", **base))
+        assert v_err.ok is False
+        assert any("401 Unauthorized" in item for item in v_err.violations)
+
+        seen_prompts: list[str] = []
+        def capture(settings, *, role="", **_kwargs):
+            sess = FakeSession(lambda *_: "PASS", role=role)
+            seen_prompts.append(sess)
+            return sess
+        ok_auditor = Auditor(capture, Settings(enable_web_search=False), events)
+        v_ok = asyncio.run(ok_auditor.audit_stage("implementation", **base))
+        assert v_ok.ok is True
+        prompt_text = seen_prompts[0].prompts[0]
+        assert "print('hi')" in prompt_text
+        assert "## PRD reference" in prompt_text
+        assert "## Spec reference" in prompt_text
+    finally:
+        events.close()
+
+
+def test_qa_deterministic_rejects_failures_and_subprocesses_strip_secrets(tmp_path, monkeypatch) -> None:
+    from harness.experiments.runner import ExperimentRunner, SpikeSpec
+
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret-test-value")
+    run_dir = tmp_path / "run"
+    workdir = run_dir / "workdir"
+    workdir.mkdir(parents=True)
+    (workdir / "check_env.py").write_text(
+        "import os, sys; sys.exit(1 if os.environ.get('OPENAI_API_KEY') else 0)\n",
+        encoding="utf-8",
+    )
+    v_impl, _ = check_stage_deterministic(
+        "implementation",
+        user_prompt="Build app",
+        artifacts={"implementation": "Build app\nSMOKE_CMD: python check_env.py"},
+        workdir=workdir,
+    )
+    assert v_impl == []
+
+    v_qa_bad, _ = check_stage_deterministic(
+        "qa",
+        user_prompt="Build app",
+        artifacts={"qa": "Build app\n3 tests FAILED, exit code 1"},
+        workdir=workdir,
+    )
+    assert any("failure/non-zero exit" in item for item in v_qa_bad)
+
+    v_qa_ok, _ = check_stage_deterministic(
+        "qa",
+        user_prompt="Build app",
+        artifacts={"qa": "Build app\n120 passed, 0 failed, exit code 0"},
+        workdir=workdir,
+    )
+    assert v_qa_ok == []
+
+    events = EventLog("run-cache-code", run_dir)
+    memory = MemoryStore(tmp_path / "mem.db")
+    runner = ExperimentRunner(run_dir, events, memory)
+    try:
+        o1 = asyncio.run(
+            runner.run_spike(
+                SpikeSpec(
+                    id="s-ok",
+                    hypothesis="First script",
+                    code="import os; print('KEY=' + str(os.environ.get('OPENAI_API_KEY')))\n",
+                    inputs={"x": 1},
+                    configs=[{"c": 1}, {"c": 2}],
+                )
+            )
+        )
+        assert "KEY=None" in o1[0].stdout
+        o2 = asyncio.run(
+            runner.run_spike(
+                SpikeSpec(
+                    id="s-fail",
+                    hypothesis="Different script with same inputs/configs",
+                    code="import sys; sys.exit(1)\n",
+                    inputs={"x": 1},
+                    configs=[{"c": 1}, {"c": 2}],
+                )
+            )
+        )
+        assert o2[0].exit_code == 1 and o2[0].cached is False
+    finally:
+        events.close()
+        memory.close()
+
+
+def test_pi_rpc_fails_closed_on_assistant_error_and_waits_for_retry() -> None:
+    from harness.runtime.pi_rpc import PiRPCSession
+
+    async def scenario() -> None:
+        sess = PiRPCSession(Settings(enable_web_search=False), role="auditor")
+        loop = asyncio.get_running_loop()
+        sess._turn = loop.create_future()
+        sess._dispatch({"type": "auto_retry_start"})
+        sess._dispatch({"type": "agent_end", "messages": [{"role": "assistant", "stopReason": "error", "errorMessage": "503"}]})
+        assert not sess._turn.done()
+        sess._dispatch({"type": "auto_retry_end", "success": True})
+        sess._dispatch({"type": "agent_end", "messages": [{"role": "assistant", "content": [{"type": "text", "text": "PASS"}]}]})
+        assert sess._turn.done() and sess._final_text == "PASS"
+
+        sess._turn = loop.create_future()
+        sess._dispatch({"type": "agent_end", "messages": [{"role": "assistant", "stopReason": "error", "errorMessage": "401 Unauthorized"}]})
+        assert sess._turn.done()
+        try:
+            sess._turn.result()
+            raise AssertionError("expected RuntimeError")
+        except RuntimeError as exc:
+            assert "401 Unauthorized" in str(exc)
+
+    asyncio.run(scenario())

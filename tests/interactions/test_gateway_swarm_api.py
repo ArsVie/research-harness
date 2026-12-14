@@ -125,6 +125,9 @@ def _make_responder():
                 return _tools(
                     {"tool": "audit_stage", "args": {"stage": "prd"}},
                     {"tool": "audit_stage", "args": {"stage": "spec"}},
+                )
+            if step == 6:
+                return _tools(
                     {
                         "tool": "spawn_expert",
                         "args": {
@@ -135,7 +138,7 @@ def _make_responder():
                         },
                     },
                 )
-            if step == 6:
+            if step == 7:
                 return _tools(
                     {
                         "tool": "write",
@@ -145,7 +148,7 @@ def _make_responder():
                         },
                     }
                 )
-            if step == 7:
+            if step == 8:
                 return _tools(
                     {"tool": "audit_stage", "args": {"stage": "implementation"}},
                     {"tool": "run", "args": {"action": "snapshot", "reason": "v1"}},

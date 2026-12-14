@@ -480,20 +480,21 @@ def _task_responder(smoke_name: str, kind: str):
         if step == 6:
             return _tool_block({"tool": "write", "args": {"target": "artifact/spec", "content": spec}})
         if step == 7:
+            return _tool_block({"tool": "audit_stage", "args": {"stage": "spec"}})
+        if step == 8:
             return _tool_block(
-                {"tool": "audit_stage", "args": {"stage": "spec"}},
                 {"tool": "spawn_expert", "args": {"role": "implementation", "name": "impl", "brief": f"Implement the {kind} MVP files."}},
             )
-        if step == 8:
-            return _tool_block({"tool": "write", "args": {"target": "artifact/implementation", "content": impl_md}})
         if step == 9:
+            return _tool_block({"tool": "write", "args": {"target": "artifact/implementation", "content": impl_md}})
+        if step == 10:
             return _tool_block(
                 {"tool": "audit_stage", "args": {"stage": "implementation"}},
                 {"tool": "spawn_expert", "args": {"role": "qa", "name": "qa", "brief": "Verify the smoke run."}},
             )
-        if step == 10:
-            return _tool_block({"tool": "write", "args": {"target": "artifact/qa", "content": qa_md}})
         if step == 11:
+            return _tool_block({"tool": "write", "args": {"target": "artifact/qa", "content": qa_md}})
+        if step == 12:
             return _tool_block({"tool": "audit_stage", "args": {"stage": "qa"}})
         return (
             f"Built the {kind} MVP in file:{smoke_name}; the plan is plan.md "
@@ -697,21 +698,22 @@ def test_reference_physics_engine_with_spike(tmp_path) -> None:
         if step == 6:
             return _tool_block({"tool": "write", "args": {"target": "artifact/spec", "content": spec}})
         if step == 7:
+            return _tool_block({"tool": "audit_stage", "args": {"stage": "spec"}})
+        if step == 8:
             return _tool_block(
-                {"tool": "audit_stage", "args": {"stage": "spec"}},
                 {"tool": "spawn_expert", "args": {"role": "implementation", "name": "impl-engine", "brief": "Write physics.py only.", "owned_files": ["physics.py"]}},
                 {"tool": "spawn_expert", "args": {"role": "implementation", "name": "impl-tests", "brief": "Write test_physics.py only.", "owned_files": ["test_physics.py"]}},
             )
-        if step == 8:
-            return _tool_block({"tool": "write", "args": {"target": "artifact/implementation", "content": impl_md}})
         if step == 9:
+            return _tool_block({"tool": "write", "args": {"target": "artifact/implementation", "content": impl_md}})
+        if step == 10:
             return _tool_block(
                 {"tool": "audit_stage", "args": {"stage": "implementation"}},
                 {"tool": "spawn_expert", "args": {"role": "qa", "name": "qa", "brief": "Verify the smoke run."}},
             )
-        if step == 10:
-            return _tool_block({"tool": "write", "args": {"target": "artifact/qa", "content": qa_md}})
         if step == 11:
+            return _tool_block({"tool": "write", "args": {"target": "artifact/qa", "content": qa_md}})
+        if step == 12:
             return _tool_block({"tool": "audit_stage", "args": {"stage": "qa"}})
         return (
             "Built the 2D physics engine in file:physics.py, covered by file:test_physics.py; "

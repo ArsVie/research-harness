@@ -270,8 +270,11 @@ def test_live_steering_expert_and_orchestrator_during_streaming_task(tmp_path) -
             return "Done building main.py."
         return "ok"
 
+    from dataclasses import replace
+
     orch = StreamingOrchestrator(
-        _settings(tmp_path), session_factory=_factory(responder, sessions, delay=0.04)
+        replace(_settings(tmp_path), enforce_stages=False),
+        session_factory=_factory(responder, sessions, delay=0.04),
     )
     steered = {"done": False}
 

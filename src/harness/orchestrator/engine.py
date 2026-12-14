@@ -572,6 +572,27 @@ class StreamingOrchestrator:
         try:
             if name == "spawn_expert":
                 role = str(args.get("role", ""))
+                if self.pending_rerun:
+                    return {
+                        "ok": False,
+                        "requires_user_approval": True,
+                        "error": (
+                            f"Pending user approval for stage '{self.pending_rerun.get('from', '')}'; "
+                            "wait for the user to approve or decline before spawning new experts."
+                        ),
+                    }
+                if (
+                    getattr(self.settings, "enforce_stages", True)
+                    and role == "implementation"
+                    and "spec" not in self._audited_stages
+                ):
+                    return {
+                        "ok": False,
+                        "error": (
+                            "Cannot spawn implementation before stage 'spec' passes audit_stage. "
+                            "Complete and audit planning -> prd -> spec first."
+                        ),
+                    }
                 if blocked := self._check_qa_impl_cycle(role, turn_id):
                     return blocked
                 self._mark_stage_start(role, turn_id)
@@ -767,7 +788,7 @@ class StreamingOrchestrator:
             self.pending_rerun = None
             match_stages = {stage, "prd_spec"} if stage == "spec" else {stage}
             for task in self.tasks.list():
-                if task.get("stage") in match_stages and task.get("status") in {"pending", "in_progress"}:
+                if task.get("stage") in match_stages and task.get("status") == "in_progress":
                     self.tasks.update(task["id"], status="done", parent_id=turn_id)
         requires_approval = (
             (not verdict.ok)
@@ -941,6 +962,7 @@ class StreamingOrchestrator:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
                 ctx.artifacts[prior] = dst.read_text(encoding="utf-8")
+                self._audited_stages.add(prior)
         for sub in ("sources", "board"):
             if (source / sub).is_dir():
                 shutil.copytree(source / sub, ctx.run_dir / sub, dirs_exist_ok=True)

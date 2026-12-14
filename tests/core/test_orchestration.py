@@ -333,6 +333,7 @@ def test_tiers_message_expert_vs_kill_respawn_escalation(tmp_path, monkeypatch) 
         runs_dir=tmp_path / "runs",
         memory_db=tmp_path / "memory.db",
         enable_web_search=False,
+        enforce_stages=False,
     )
     orch = StreamingOrchestrator(settings, session_factory=_factory(responder, models=models))
     try:
@@ -390,6 +391,7 @@ def test_stage_audit_deterministic_vs_semantic_approval_and_stuck_guard(tmp_path
         runs_dir=tmp_path / "runs",
         memory_db=tmp_path / "memory.db",
         enable_web_search=False,
+        enforce_stages=False,
         auto_rerun=False,
     )
     orch = StreamingOrchestrator(settings, session_factory=_factory(responder))
@@ -504,6 +506,7 @@ def test_snapshots_diff_rollback_wire_replay_and_fork(tmp_path) -> None:
         runs_dir=tmp_path / "runs",
         memory_db=tmp_path / "memory.db",
         enable_web_search=False,
+        enforce_stages=False,
         auto_rerun=False,
     )
     source = StreamingOrchestrator(settings, session_factory=_factory(responder))
@@ -1240,5 +1243,57 @@ def test_qa_impl_cycle_limit_counts_parallel_fixes_once_and_can_disable(tmp_path
         )
         assert orch._check_qa_impl_cycle("qa", None) is None
         assert orch._check_qa_impl_cycle("implementation", None) is None
+    finally:
+        asyncio.run(orch.aclose())
+
+
+def test_stage_gate_pending_rerun_block_and_edit_array_replay(tmp_path) -> None:
+    from harness.orchestrator.team import ExpertThread
+
+    orch = StreamingOrchestrator(
+        Settings(
+            runs_dir=tmp_path / "runs",
+            memory_db=tmp_path / "memory.db",
+            enable_web_search=False,
+        ),
+        session_factory=_factory(lambda *_: "ok"),
+    )
+    orch._new_run("Build app")
+    try:
+        blocked_stage = asyncio.run(
+            orch._exec_tool(
+                "spawn_expert",
+                {"role": "implementation", "name": "impl", "brief": "Code"},
+                turn_id=None,
+                auto_rerun=False,
+            )
+        )
+        assert blocked_stage["ok"] is False
+        assert "spec" in blocked_stage["error"]
+
+        orch.pending_rerun = {"from": "planning", "violations": ["x"]}
+        blocked_pending = asyncio.run(
+            orch._exec_tool(
+                "spawn_expert",
+                {"role": "research", "name": "scout", "brief": "More"},
+                turn_id=None,
+                auto_rerun=False,
+            )
+        )
+        assert blocked_pending["ok"] is False
+        assert blocked_pending["requires_user_approval"] is True
+
+        (orch.ctx.workdir / "a.py").write_text("x = 1\ny = 2\n", encoding="utf-8")
+        th = ExpertThread(name="impl", role="implementation", state="running")
+        res = asyncio.run(
+            orch.team._run_expert_tool(
+                th,
+                "edit",
+                {"path": "a.py", "edits": [{"oldText": "x = 1", "newText": "x = 10"}]},
+                None,
+            )
+        )
+        assert res["ok"] is True
+        assert (orch.ctx.workdir / "a.py").read_text(encoding="utf-8") == "x = 10\ny = 2\n"
     finally:
         asyncio.run(orch.aclose())

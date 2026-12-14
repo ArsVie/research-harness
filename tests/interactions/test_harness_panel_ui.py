@@ -99,6 +99,7 @@ def _settings(tmp_path: Path) -> Settings:
         memory_db=str(tmp_path / "memory.db"),
         enable_web_search=False,
         enable_friction_audit=False,
+        enforce_stages=False,
         max_reruns=0,
     )
 
@@ -521,6 +522,7 @@ def test_panel_approve_rerun_auto_toggle_snapshots_diff_rollback_and_select_run(
         memory_db=str(tmp_path / "memory.db"),
         enable_web_search=False,
         enable_friction_audit=False,
+        enforce_stages=False,
         max_reruns=2,
         auto_rerun=False,
     )
@@ -693,6 +695,7 @@ def test_qa_validation_auto_retry_and_visible_warning(tmp_path: Path) -> None:
         memory_db=str(tmp_path / "memory.db"),
         enable_web_search=False,
         enable_friction_audit=False,
+        enforce_stages=False,
         max_reruns=0,
         auto_rerun=False,
     )

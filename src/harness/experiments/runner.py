@@ -116,7 +116,7 @@ class ExperimentRunner:
     async def _one(
         self, spec: SpikeSpec, config: dict[str, Any], script: Path, workdir: Path, total_configs: int
     ) -> SpikeOutcome:
-        key = repro_key(spec.inputs, config, total_configs=total_configs)
+        key = repro_key(spec.inputs, config, total_configs=total_configs, code=spec.code)
         if key and self.memory:
             hit = self.memory.find_by_repro_key(key)
             if hit:
@@ -124,8 +124,9 @@ class ExperimentRunner:
                     spec.id, config, key, 0, hit.get("body", ""), "", 0.0, cached=True
                 )
 
+        secret_re = re.compile(r"(?:_KEY|_TOKEN|_SECRET|_PASSWORD|_CREDENTIAL|API_KEY|AUTH)$", re.I)
         env = {
-            **os.environ,
+            **{k: v for k, v in os.environ.items() if not secret_re.search(k)},
             "HARNESS_INPUTS": json.dumps(spec.inputs, sort_keys=True),
             "HARNESS_CONFIG": json.dumps(config, sort_keys=True),
         }

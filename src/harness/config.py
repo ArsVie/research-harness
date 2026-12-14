@@ -136,6 +136,7 @@ class Settings:
     enable_friction_audit: bool = False
     enable_web_search: bool = True
     llm_audit: bool = True
+    enforce_stages: bool = True
     auto_rerun: bool = False
     pi_node: Path | None = None
     pi_cli: Path | None = None
