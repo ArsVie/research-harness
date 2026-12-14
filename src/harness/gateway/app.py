@@ -1424,6 +1424,7 @@ def create_app(
         if run_dir is None:
             raise HTTPException(404, f"unknown run: {run_id}")
         from ..audit.friction import run_friction_audit
+        from ..observability.events import read_events
 
         return await run_friction_audit(
             run_id,
