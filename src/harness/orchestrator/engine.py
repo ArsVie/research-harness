@@ -63,7 +63,7 @@ Expert tool capabilities (all file reads/searches are confined to workdir, run_d
 - `implementation`: read/ls/find/grep, edit/write (confined to workdir and owned_files), tasks, board
 - `qa`: read/ls/find/grep, bash/powershell (verification), tasks, board
 
-For questions, follow-up changes, user steering updates, or casual messages, reply directly — inspecting artifacts, files, or the board with `read`, steering or messaging the relevant expert via `expert(action="message")` (or spawning a fresh one with the updated brief), and citing real paths, artifacts, or spikes."""
+For questions, follow-up changes, user steering updates, or casual messages, reply directly — inspecting artifacts, files, or the board with `read`, steering or messaging the relevant expert via `expert(action="message")` (or spawning a fresh one with the updated brief), and citing real paths, artifacts, or spikes. Format web citations as concise markdown links (`[title](https://...)`) rather than raw URLs."""
 
 
 class StreamingOrchestrator:

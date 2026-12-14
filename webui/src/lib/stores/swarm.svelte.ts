@@ -240,7 +240,24 @@ export class SwarmStore {
 				(ev.seq !== undefined && ev.seq !== null && existing.seq === ev.seq)
 		);
 		if (duplicate) return;
-		this.rawEvents = [...this.rawEvents, ev];
+		const last = this.rawEvents[this.rawEvents.length - 1];
+		if (
+			last &&
+			(ev.kind === 'chunk' || ev.kind === 'thinking') &&
+			last.kind === ev.kind &&
+			(last.agent || '') === (ev.agent || '') &&
+			(last.parent_id ?? null) === (ev.parent_id ?? null)
+		) {
+			const merged: SwarmEvent = {
+				...last,
+				seq: ev.seq ?? last.seq,
+				ts: ev.ts ?? last.ts,
+				data: { ...(last.data || {}), text: `${last.data?.text || ''}${ev.data?.text || ''}` }
+			};
+			this.rawEvents = [...this.rawEvents.slice(0, -1), merged];
+		} else {
+			this.rawEvents = [...this.rawEvents, ev];
+		}
 		if (ev.kind === 'turn/start' && this.runId && !this.runTitles[this.runId]) {
 			const msg = String(ev.data?.message || '').replace(/\s+/g, ' ').trim();
 			if (msg) this.runTitles = { ...this.runTitles, [this.runId]: msg.slice(0, 80) };
