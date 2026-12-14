@@ -917,13 +917,16 @@ async def _assert_archived_read_parity(
         ("decline", {}),
         ("rollback", {}),
         ("abort", {}),
-        ("friction", {}),
         (f"threads/{quote(thread_name)}/steer", {"message": "too late"}),
         (f"threads/{quote(thread_name)}/kill", {}),
     ]
     for path, body in archived_posts:
         resp = await client.post(f"/runs/{run_id}/{path}", json=body)
         assert resp.status_code == 409, (path, resp.status_code, resp.text)
+
+    friction_resp = await client.post(f"/runs/{run_id}/friction", json={})
+    assert friction_resp.status_code == 200, friction_resp.text
+    assert friction_resp.json().get("run_id") == run_id
 
 
 def test_archived_run_full_read_parity(tmp_path: Path) -> None:
