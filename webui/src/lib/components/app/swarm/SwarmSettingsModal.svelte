@@ -498,7 +498,7 @@
 				</div>
 
 				<p class="mt-1 text-caption text-muted-foreground">
-					Max tool calls per role (blank uses default: 80 orchestrator, 30 experts)
+					Max tool calls per role (blank uses per-role default shown in placeholder)
 				</p>
 				<div class="grid gap-1.5 sm:grid-cols-3">
 					{#each BUDGET_ROLES as role (role)}

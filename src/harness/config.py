@@ -217,8 +217,18 @@ def resolve_role_tier(settings: Settings, role: str) -> str:
     return DEFAULT_ROLE_TIERS.get(canonical, "balanced")
 
 
+DEFAULT_ROLE_TOOL_BUDGETS: dict[str, int] = {
+    "orchestrator": 80,
+    "research": 25,
+    "prd_spec": 35,
+    "experiment": 45,
+    "implementation": 60,
+    "qa": 50,
+}
+
+
 def resolve_role_tool_budget(settings: Settings, role: str) -> int:
-    """Resolve max tool calls for a role, falling back to max_steps (orchestrator) or max_expert_tool_calls."""
+    """Resolve max tool calls for a role, falling back to per-role defaults."""
     raw_role = (role or "").strip().lower()
     canonical = _ROLE_ALIASES.get(raw_role, raw_role)
     overrides = _parse_kv_map(getattr(settings, "role_tool_budgets", ""))
@@ -232,7 +242,10 @@ def resolve_role_tool_budget(settings: Settings, role: str) -> int:
                 pass
     if canonical == "orchestrator":
         return max(1, int(getattr(settings, "max_steps", 80)))
-    return max(1, int(getattr(settings, "max_expert_tool_calls", 30)))
+    expert_override = int(getattr(settings, "max_expert_tool_calls", 30))
+    if expert_override != 30:
+        return max(1, expert_override)
+    return DEFAULT_ROLE_TOOL_BUDGETS.get(canonical, max(1, expert_override))
 
 
 def _raw_tier_model(settings: Settings, tier: str) -> str:
