@@ -1425,12 +1425,13 @@ def create_app(
             raise HTTPException(404, f"unknown run: {run_id}")
         from ..audit.friction import run_friction_audit
         from ..observability.events import read_events
+        from ..runtime.factory import make_session
 
         return await run_friction_audit(
             run_id,
             read_events(run_dir / "events.jsonl"),
             memory=memory,
-            session_factory=session_factory,
+            session_factory=session_factory or make_session,
             settings=settings,
         )
 

@@ -253,8 +253,10 @@
 						</ul>
 					</div>
 				{/if}
-				{#if fr.summary}
-					<p class="whitespace-pre-wrap text-muted-foreground">{fr.summary}</p>
+				{#if fr.conclusion || fr.summary}
+					<p class="whitespace-pre-wrap text-muted-foreground">{fr.conclusion || fr.summary}</p>
+				{:else if !(Array.isArray(fr.friction) && fr.friction.length) && !(Array.isArray(fr.worked) && fr.worked.length)}
+					<p class="text-muted-foreground">No friction points detected.</p>
 				{/if}
 			</Card.Content>
 		</Card.Root>
