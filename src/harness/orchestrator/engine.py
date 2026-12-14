@@ -358,11 +358,11 @@ class StreamingOrchestrator:
 
             workdir_files = self.list_workdir_files()
             artifacts_list = list(self.ctx.artifacts) + workdir_files
-            val_mode = "question" if (self._turn_count > 1 and not mutated and artifacts_list) else "task"
+            is_followup = self._turn_count > 1 and not mutated and bool(artifacts_list)
             problems = validate_response(
                 message,
                 final_prose or "Done.",
-                mode=val_mode,
+                mode="question" if is_followup else "",
                 available_artifacts=artifacts_list,
                 known_sources=self.ctx.known_sources,
                 workdir_files=workdir_files,
@@ -373,7 +373,7 @@ class StreamingOrchestrator:
                 data={"ok": not problems, "violations": problems, "attempt": 1, "question": message},
                 parent_id=aid,
             )
-            if problems and val_mode == "question":
+            if problems and (is_followup or any("unknown spike" in p for p in problems)):
                 retry_prompt = (
                     f"# Previous Answer (FAILED validation)\nViolations: {'; '.join(problems)}\n"
                     f"Available artifacts: {', '.join(sorted(self.ctx.artifacts)) or '(none)'}\n"
@@ -385,7 +385,7 @@ class StreamingOrchestrator:
                 problems = validate_response(
                     message,
                     final_prose or "Done.",
-                    mode=val_mode,
+                    mode="question" if is_followup else "",
                     available_artifacts=artifacts_list,
                     known_sources=self.ctx.known_sources,
                     workdir_files=workdir_files,

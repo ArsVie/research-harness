@@ -156,12 +156,12 @@ def validate_response(
     user_prompt: str,
     response: str,
     *,
-    mode: str = "task",
+    mode: str = "",
     available_artifacts: list[str] | None = None,
     known_sources: set[str] | None = None,
     workdir_files: list[str] | None = None,
 ) -> list[str]:
-    """Response validation by construction: non-empty, grounded, no empty refusal over artifacts."""
+    """Response validation by construction: non-empty, grounded, real exp:/file: citations."""
     violations = [] if user_prompt.strip() else ["user prompt is empty"]
     if not response.strip():
         return violations + ["response is empty"]
@@ -172,19 +172,19 @@ def validate_response(
     elif artifacts and not references and _REFUSAL.search(response):
         violations.append("refusal despite available artifacts")
 
-    if mode == "question" and (artifacts or workdir_files or known_sources):
+    seen: set[str] = set()
+    if known_sources is not None:
+        for spike_id in re.findall(r"\bexp:([^\s,)\]`]+)", response):
+            spike_id = _clean_ref(spike_id)
+            if f"exp:{spike_id}" not in known_sources and spike_id not in known_sources:
+                _add_violation(violations, seen, f"cited unknown spike: exp:{spike_id}")
+    if artifacts or workdir_files or known_sources:
         pool = _reference_pool(artifacts, workdir_files or [], known_sources)
-        seen: set[str] = set()
-        if known_sources is not None:
-            for spike_id in re.findall(r"\bexp:([^\s,)\]`]+)", response):
-                spike_id = _clean_ref(spike_id)
-                if f"exp:{spike_id}" not in known_sources and spike_id not in known_sources:
-                    _add_violation(violations, seen, f"cited unknown spike: exp:{spike_id}")
         for path in re.findall(r"\bfile:([^\s,)\]`]+)", response):
             path = _clean_ref(path)
             if not _known_ref(path, pool, known_sources):
                 _add_violation(violations, seen, f"cited nonexistent file: {path}")
-        if workdir_files is not None:
+        if mode == "question" and workdir_files is not None:
             for ref in _INLINE_FILE.findall(_URL.sub(" ", response)):
                 ref = _clean_ref(ref)
                 if not _known_ref(ref, pool, known_sources):
