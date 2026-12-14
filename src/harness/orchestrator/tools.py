@@ -193,7 +193,7 @@ def format_tool_output(
     result: Any,
     *,
     budget: str = "",
-    max_chars: int = 12000,
+    max_chars: int = 32000,
 ) -> str:
     """Serialize a tool result and attach the live step/round + elapsed-time signal."""
     body = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, indent=2, default=str)

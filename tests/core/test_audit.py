@@ -410,12 +410,13 @@ def test_auditor_includes_cited_source_excerpts_and_recalled_memory(tmp_path) ->
         events.close()
 
 
-def test_experiment_runner_strips_exp_prefix_and_uses_workdir_cwd(tmp_path) -> None:
+def test_experiment_runner_strips_exp_prefix_and_uses_workdir_cwd(tmp_path, monkeypatch) -> None:
     from pathlib import Path
 
     from harness.experiments.runner import ExperimentRunner, SpikeSpec
 
-    run_dir = tmp_path / "run"
+    monkeypatch.chdir(tmp_path)
+    run_dir = Path("runs/run-spike-cwd")
     events = EventLog("run-spike-cwd", run_dir)
     runner = ExperimentRunner(run_dir, events)
     try:
@@ -423,7 +424,7 @@ def test_experiment_runner_strips_exp_prefix_and_uses_workdir_cwd(tmp_path) -> N
             runner.run_spike(
                 SpikeSpec(
                     id="exp:env-probe",
-                    hypothesis="Runs inside workdir with normalized id",
+                    hypothesis="Runs inside workdir with normalized id even when run_dir is relative",
                     code="import os; print(os.getcwd())\n",
                 )
             )
@@ -431,6 +432,6 @@ def test_experiment_runner_strips_exp_prefix_and_uses_workdir_cwd(tmp_path) -> N
         assert len(outcomes) == 1
         assert outcomes[0].spike_id == "env-probe"
         assert outcomes[0].exit_code == 0
-        assert Path(outcomes[0].stdout.strip()).resolve() == (run_dir / "workdir").resolve()
+        assert Path(outcomes[0].stdout.strip()).resolve() == (tmp_path / run_dir / "workdir").resolve()
     finally:
         events.close()

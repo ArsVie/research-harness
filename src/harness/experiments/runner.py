@@ -132,8 +132,8 @@ class ExperimentRunner:
         started = time.perf_counter()
         proc = await asyncio.create_subprocess_exec(
             sys.executable,
-            str(script),
-            cwd=str(workdir),
+            str(script.resolve()),
+            cwd=str(workdir.resolve()),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,

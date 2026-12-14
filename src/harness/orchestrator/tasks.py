@@ -26,12 +26,18 @@ class TaskTracker:
         owner: str = "",
         depends_on: list[str] | None = None,
         artifact: str = "",
+        task_id: str = "",
         parent_id: str | None = None,
     ) -> dict[str, Any]:
         existing = self._all()
-        nums = [int(t["id"][1:]) for t in existing if str(t.get("id", "")).startswith("T")
-                and str(t["id"])[1:].isdigit()]
-        tid = f"T{max(nums, default=0) + 1}"
+        existing_ids = {str(t.get("id", "")) for t in existing}
+        requested = task_id.strip()
+        if requested and requested not in existing_ids:
+            tid = requested
+        else:
+            nums = [int(t["id"][1:]) for t in existing if str(t.get("id", "")).startswith("T")
+                    and str(t["id"])[1:].isdigit()]
+            tid = f"T{max(nums, default=0) + 1}"
         task = {
             "id": tid,
             "stage": stage.strip(),

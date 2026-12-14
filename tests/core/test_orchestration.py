@@ -1197,5 +1197,7 @@ def test_board_write_normalizes_stage_prefix_and_expert_grace_write(tmp_path) ->
 
     try:
         asyncio.run(scenario())
+        custom = team.tasks.create("Plan", stage="planning", task_id="t-plan")
+        assert custom["id"] == "t-plan"
     finally:
         ctx.events.close()

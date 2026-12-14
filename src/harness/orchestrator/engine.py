@@ -536,6 +536,7 @@ class StreamingOrchestrator:
                         owner=str(args.get("owner", "")),
                         depends_on=args.get("depends_on"),
                         artifact=str(args.get("artifact", "")),
+                        task_id=str(args.get("task_id", "")),
                         parent_id=turn_id,
                     )
                 if action == "update":
@@ -679,6 +680,10 @@ class StreamingOrchestrator:
             self._stage_failures.pop(stage, None)
             self._failed_stages.discard(stage)
             self.pending_rerun = None
+            match_stages = {stage, "prd_spec"} if stage == "spec" else {stage}
+            for task in self.tasks.list():
+                if task.get("stage") in match_stages and task.get("status") in {"pending", "in_progress"}:
+                    self.tasks.update(task["id"], status="done", parent_id=turn_id)
         requires_approval = (
             (not verdict.ok)
             and ((verdict.deterministic_ok and not use_auto) or stuck or exhausted)

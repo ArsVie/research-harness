@@ -158,6 +158,7 @@ class TeamManager:
                         owner=str(args.get("owner", th.name)),
                         depends_on=args.get("depends_on"),
                         artifact=str(args.get("artifact", "")),
+                        task_id=str(args.get("task_id", "")),
                         parent_id=parent_id,
                     )
                 if action == "update":
