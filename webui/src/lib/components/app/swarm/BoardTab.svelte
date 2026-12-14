@@ -50,6 +50,7 @@
 		ClipboardList,
 		Copy,
 		Download,
+		ExternalLink,
 		FileCode2,
 		FileText,
 		FlaskConical,
@@ -120,6 +121,8 @@
 
 	function selectFileMode(next: BoardFilesSection): void {
 		swarmStore.boardFilesSection = next;
+		if (next === 'board') void swarmStore.refreshState();
+		if (next === 'files' || next === 'artifacts') void swarmStore.refreshArtifacts();
 	}
 
 	function openBoardSection(stage: string, section: string): void {
@@ -409,6 +412,24 @@
 							{#if copyNote}
 								<span class="text-caption text-muted-foreground">{copyNote}</span>
 							{/if}
+							<Button
+								variant="ghost"
+								size="xs"
+								title="Open file in a new browser tab"
+								onclick={() => window.open(swarmStore.rawFileUrl(activeFile), '_blank', 'noopener')}
+							>
+								<ExternalLink class="size-3" />
+								Open
+							</Button>
+							<Button
+								variant="ghost"
+								size="xs"
+								title="Reveal file in Explorer"
+								onclick={() => void swarmStore.revealWorkdirFile(activeFile)}
+							>
+								<FolderOpen class="size-3" />
+								Explorer
+							</Button>
 							<Button variant="ghost" size="xs" onclick={() => void copyText(fileText)}>
 								{#if copyNote === 'Copied'}
 									<Check class="size-3" />

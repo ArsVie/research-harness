@@ -47,6 +47,7 @@ export interface SwarmThread {
 	tier: string;
 	turns: number;
 	errors: number;
+	tokens?: number;
 }
 
 export interface SwarmStageAudit {
@@ -560,6 +561,19 @@ export function reduceSwarmEvents(
 				const name = String(d.name || 'tool');
 				if (agent === 'orchestrator') {
 					const entry = orchTarget(ev);
+					const interim = entry.text.trim();
+					if (interim) {
+						pushPill(entry, {
+							id: `note-${ev.id}`,
+							seq: ev.seq ?? 0,
+							ts: ev.ts ?? 0,
+							kind: 'note',
+							label: interim.length > 90 ? `${interim.slice(0, 89)}…` : interim,
+							detail: interim,
+							status: 'ok'
+						});
+						entry.text = '';
+					}
 					pushPill(entry, {
 						id: `pill-${ev.id}`,
 						seq: ev.seq ?? 0,
@@ -602,6 +616,7 @@ export function reduceSwarmEvents(
 			case 'agent/end': {
 				if (agent) active.delete(agent);
 				const { input, output } = tokenPair(d.stats);
+				const tokTotal = input + output;
 				tokens.input += input;
 				tokens.output += output;
 				tokens.total = tokens.input + tokens.output;
@@ -611,11 +626,17 @@ export function reduceSwarmEvents(
 						current.streaming = false;
 						openOrch = null;
 					}
-					ensureThread('orchestrator', 'orchestrator').state = 'waiting';
+					const th = ensureThread('orchestrator', 'orchestrator');
+					th.state = 'waiting';
+					if (tokTotal > 0) th.tokens = Math.max(th.tokens ?? 0, tokTotal);
 				} else if (agent === 'auditor') {
-					ensureThread('auditor', 'auditor').state = 'done';
+					const th = ensureThread('auditor', 'auditor');
+					th.state = 'done';
+					if (tokTotal > 0) th.tokens = Math.max(th.tokens ?? 0, tokTotal);
 				} else if (agent) {
-					ensureThread(agent).state = 'waiting';
+					const th = ensureThread(agent);
+					th.state = 'waiting';
+					if (tokTotal > 0) th.tokens = Math.max(th.tokens ?? 0, tokTotal);
 				}
 				break;
 			}

@@ -1064,6 +1064,40 @@ def create_app(
         data = target.read_bytes()[:262144]
         return PlainTextResponse(data.decode("utf-8", errors="replace"))
 
+    def _resolve_workdir_file(run_id: str, file_path: str) -> Path:
+        run_dir = run_dir_of(run_id)
+        if run_dir is None:
+            raise HTTPException(404, f"unknown run: {run_id}")
+        clean = str(file_path or "").strip().replace("\\", "/")
+        if not clean or ":" in clean or ".." in Path(clean).parts:
+            raise HTTPException(403, "path escapes workdir")
+        root = (run_dir / "workdir").resolve()
+        target = (root / clean).resolve()
+        if not target.is_relative_to(root):
+            raise HTTPException(403, "path escapes workdir")
+        if not target.is_file():
+            raise HTTPException(404, "file not found")
+        return target
+
+    @app.get("/runs/{run_id}/raw/{file_path:path}")
+    def run_file_raw(run_id: str, file_path: str) -> FileResponse:
+        return FileResponse(_resolve_workdir_file(run_id, file_path))
+
+    @app.post("/runs/{run_id}/reveal")
+    def run_file_reveal(run_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        import os
+        import subprocess
+        import sys
+
+        target = _resolve_workdir_file(run_id, str(body.get("path") or ""))
+        if os.name == "nt":
+            subprocess.Popen(["explorer", f"/select,{target}"])
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-R", str(target)])
+        else:
+            subprocess.Popen(["xdg-open", str(target.parent)])
+        return {"ok": True, "path": str(target)}
+
     @app.get("/v1/models")
     def models() -> dict[str, Any]:
         return {

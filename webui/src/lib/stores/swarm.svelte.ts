@@ -238,6 +238,25 @@ export class SwarmStore {
 		);
 		if (duplicate) return;
 		this.rawEvents = [...this.rawEvents, ev];
+		if (ev.kind === 'board/write') {
+			const d = ev.data || {};
+			const stage = String(d.stage || ev.phase || '');
+			const section = String(d.section || '');
+			if (stage && section) {
+				const next: SwarmBoardSection = {
+					stage,
+					section,
+					chars: Number(d.chars || 0)
+				};
+				const idx = this.boardSections.findIndex(
+					(s) => s.stage === stage && s.section === section
+				);
+				this.boardSections =
+					idx >= 0
+						? this.boardSections.map((s, i) => (i === idx ? next : s))
+						: [...this.boardSections, next];
+			}
+		}
 		if (
 			ev.kind === 'artifact' ||
 			ev.kind === 'rollback' ||
@@ -336,6 +355,25 @@ export class SwarmStore {
 		await this.guarded(async () => {
 			const state = await this.requestJson<Record<string, any>>('/api/state');
 			this.hydrateStatePayload(state);
+		});
+	}
+
+	rawFileUrl(path: string): string {
+		if (!this.runId || !path) return '';
+		const encoded = path
+			.split('/')
+			.map((seg) => encodeURIComponent(seg))
+			.join('/');
+		return gatewayUrl(this.runPath(`/raw/${encoded}`));
+	}
+
+	async revealWorkdirFile(path: string): Promise<void> {
+		if (!this.runId || !path) return;
+		await this.guarded(async () => {
+			await this.requestJson(this.runPath('/reveal'), {
+				method: 'POST',
+				body: JSON.stringify({ path })
+			});
 		});
 	}
 

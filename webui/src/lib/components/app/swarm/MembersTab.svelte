@@ -73,18 +73,27 @@
 		return swarmStore.config?.tier_models?.[thread.tier] || swarmStore.model || '—';
 	}
 
-	function statusMeta(state: string): { dot: string; label: string; strike: string } {
+	function formatTokens(n?: number): string {
+		if (!n || n <= 0) return '';
+		if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tok`;
+		if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k tok`;
+		return `${n} tok`;
+	}
+
+	function statusMeta(state: string, tokens?: number): { dot: string; label: string; strike: string } {
+		const tok = formatTokens(tokens);
+		const suffix = tok ? ` · ${tok}` : '';
 		switch (state) {
 			case 'running':
-				return { dot: 'bg-primary animate-pulse', label: 'running', strike: '' };
+				return { dot: 'bg-primary animate-pulse', label: `running${suffix}`, strike: '' };
 			case 'waiting':
-				return { dot: 'bg-[var(--fill-warning)]', label: '0 tok idle', strike: '' };
+				return { dot: 'bg-[var(--fill-warning)]', label: `idle${suffix}`, strike: '' };
 			case 'done':
-				return { dot: 'bg-[var(--fill-success)]', label: 'done', strike: '' };
+				return { dot: 'bg-[var(--fill-success)]', label: `done${suffix}`, strike: '' };
 			case 'failed':
-				return { dot: 'bg-[var(--fill-danger)]', label: 'failed', strike: '' };
+				return { dot: 'bg-[var(--fill-danger)]', label: `failed${suffix}`, strike: '' };
 			default:
-				return { dot: 'bg-muted-foreground', label: 'killed', strike: 'line-through' };
+				return { dot: 'bg-muted-foreground', label: `killed${suffix}`, strike: 'line-through' };
 		}
 	}
 
@@ -258,7 +267,7 @@
 		{:else}
 			<ul class="flex flex-col gap-1.5">
 				{#each roster as thread (thread.name)}
-					{@const meta = statusMeta(thread.state)}
+					{@const meta = statusMeta(thread.state, thread.tokens)}
 					<li>
 						<button
 							type="button"
