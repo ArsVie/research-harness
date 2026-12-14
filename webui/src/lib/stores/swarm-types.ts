@@ -109,6 +109,7 @@ export interface SwarmChatEntry {
 	seq: number;
 	role: 'user' | 'orchestrator';
 	text: string;
+	thinking?: string;
 	streaming?: boolean;
 	pills: SwarmActivityPill[];
 	validationWarnings?: string[];
@@ -532,6 +533,15 @@ export function reduceSwarmEvents(
 				}
 				break;
 			}
+			case 'thinking': {
+				const text = String(d.text || '');
+				if (agent === 'orchestrator' && text) {
+					const entry = openOrch ?? newOrchEntry(ev);
+					entry.thinking = (entry.thinking || '') + text;
+					entry.streaming = true;
+				}
+				break;
+			}
 			case 'chunk': {
 				const text = String(d.text || '');
 				if (agent === 'orchestrator') {
@@ -577,6 +587,9 @@ export function reduceSwarmEvents(
 							status: 'ok'
 						});
 						entry.text = '';
+					}
+					if (entry.thinking && !entry.thinking.endsWith('\n\n')) {
+						entry.thinking += '\n\n';
 					}
 					pushPill(entry, {
 						id: `pill-${ev.id}`,

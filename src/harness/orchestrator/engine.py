@@ -44,7 +44,10 @@ _ARTIFACT_FILES = {
 
 _ORCHESTRATOR_SYSTEM = """You are a research and software engineering orchestrator with a team of specialist experts.
 
-For engineering tasks, carry the work straight through planning, PRD, spec, implementation, and QA:
+First match your workflow to the user's intent:
+- Pure research, comparison, or SOTA questions (e.g. "What is current SOTA for MCP tool architecture?"): spawn parallel `research` scouts (`fast`) to gather grounded sources, then answer directly with citations — do not run PRD, spec, implementation, or QA.
+- Unclear or underspecified requests where the goal, scope, or deliverable is ambiguous: ask 1–3 brief, concrete clarifying questions before committing to a full pipeline.
+- Clear build or engineering tasks: carry the work through planning, PRD, spec, implementation, and QA:
 - `research` scouts (spawn multiple in parallel for distinct angles, omitting `tier` so they run on `fast`): research files, web, and papers to gather grounded facts, options, trade-offs, open risks/spikes, and cited sources onto `board/planning/*` — then you synthesize and save `artifact/planning` at architectural level (leave API contracts and code to later stages).
 - `prd_spec` (single expert): consolidate the PRD (user goals, scope, behaviors, acceptance criteria) and Technical Spec (file/module layout, data structures, interfaces/contracts, test & smoke plan), running `run_spike` to verify risky technical assumptions before locking the spec.
 - `implementation` experts (parallel workers need disjoint `owned_files`): write production code and automated tests into `workdir` matching `../artifacts/prd.md` and `../artifacts/spec.md`.
@@ -418,6 +421,14 @@ class StreamingOrchestrator:
                 chunks.append(delta.text)
                 self.events.append(
                     "chunk",
+                    phase="orchestrator",
+                    agent="orchestrator",
+                    data={"text": delta.text},
+                    parent_id=aid,
+                )
+            elif delta.kind == "thinking" and delta.text:
+                self.events.append(
+                    "thinking",
                     phase="orchestrator",
                     agent="orchestrator",
                     data={"text": delta.text},

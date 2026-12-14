@@ -476,6 +476,24 @@
 							</div>
 						{:else}
 							<div class="flex flex-col gap-2">
+								{#if entry.thinking?.trim()}
+									<details
+										class="rounded-lg border border-border/50 bg-muted/20"
+										open={Boolean(entry.streaming && !entry.text.trim())}
+									>
+										<summary
+											class="cursor-pointer select-none px-2.5 py-1 text-caption-sm text-muted-foreground hover:text-foreground"
+										>
+											{entry.streaming && !entry.text.trim() ? 'Thinking…' : 'Thinking'}
+										</summary>
+										<div
+											class="max-h-60 overflow-auto border-t border-border/40 px-2.5 py-2 text-caption-sm whitespace-pre-wrap text-muted-foreground"
+										>
+											{entry.thinking.trim()}
+										</div>
+									</details>
+								{/if}
+
 								<MarkdownContent content={entry.text || (entry.streaming ? '...' : '')} />
 
 								{#if entry.pills.length > 0}
