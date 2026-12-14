@@ -1416,9 +1416,22 @@ def create_app(
 
     @app.post("/runs/{run_id}/friction")
     async def friction(run_id: str) -> dict[str, Any]:
-        orch = find(run_id)
-        _maybe_forward(orch)
-        return await orch.run_friction()
+        orch = live_orch_of(run_id)
+        if orch is not None:
+            _maybe_forward(orch)
+            return await orch.run_friction()
+        run_dir = on_disk(run_id)
+        if run_dir is None:
+            raise HTTPException(404, f"unknown run: {run_id}")
+        from ..audit.friction import run_friction_audit
+
+        return await run_friction_audit(
+            run_id,
+            read_events(run_dir / "events.jsonl"),
+            memory=memory,
+            session_factory=session_factory,
+            settings=settings,
+        )
 
     @app.get("/{asset_path:path}")
     def spa_fallback(asset_path: str) -> Any:

@@ -82,6 +82,7 @@ export class SwarmStore {
 	workdirFiles = $state<string[]>([]);
 	filesCache = $state<Record<string, string>>({});
 	selectedDiff = $state<{ version: string; text: string } | null>(null);
+	frictionResult = $state<Record<string, any> | null>(null);
 
 	autoRerun = $state(false);
 	config = $state<SwarmConfig | null>(null);
@@ -209,6 +210,7 @@ export class SwarmStore {
 			this.artifactsCache = {};
 			this.workdirFiles = [];
 			this.filesCache = {};
+			this.frictionResult = null;
 			this.boardCache = {};
 			this.selectedDiff = null;
 			this.scrubSeq = null;
@@ -406,6 +408,7 @@ export class SwarmStore {
 			this.artifactsCache = {};
 			this.workdirFiles = [];
 			this.filesCache = {};
+			this.frictionResult = null;
 			this.boardCache = {};
 			this.selectedDiff = null;
 			this.connect();
@@ -588,10 +591,11 @@ export class SwarmStore {
 	async runFriction(): Promise<void> {
 		if (!this.runId) return;
 		await this.guarded(async () => {
-			await this.requestJson(this.runPath('/friction'), {
+			const res = await this.requestJson<Record<string, any>>(this.runPath('/friction'), {
 				method: 'POST',
 				body: JSON.stringify({})
 			});
+			this.frictionResult = res;
 			await this.refreshState();
 		});
 	}

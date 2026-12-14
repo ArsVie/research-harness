@@ -210,16 +210,55 @@
 					<Button
 						variant="outline"
 						size="xs"
-						disabled={swarmStore.isArchived || swarmStore.actionBusy}
+						disabled={!swarmStore.runId || swarmStore.actionBusy}
 						onclick={() => swarmStore.runFriction()}
 					>
 						<AlertTriangle class="size-3" />
-						Run Friction Audit
+						{swarmStore.actionBusy ? 'Running…' : 'Run Friction Audit'}
 					</Button>
 				</div>
 			</div>
 		</Card.Content>
 	</Card.Root>
+
+	{#if swarmStore.frictionResult}
+		{@const fr = swarmStore.frictionResult}
+		<Card.Root class="gap-2 py-3">
+			<Card.Header class="px-3">
+				<div class="flex items-center justify-between gap-2">
+					<Card.Title class="text-body-sm">Friction Audit</Card.Title>
+					{#if fr.slowest_phase}
+						<Badge variant="outline">slowest: {fr.slowest_phase}</Badge>
+					{/if}
+				</div>
+			</Card.Header>
+			<Card.Content class="flex flex-col gap-2 px-3 text-caption">
+				{#if Array.isArray(fr.friction) && fr.friction.length > 0}
+					<div>
+						<p class="font-medium text-foreground">Friction points</p>
+						<ul class="mt-1 list-disc pl-4 text-muted-foreground">
+							{#each fr.friction as item}
+								<li>{item}</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+				{#if Array.isArray(fr.worked) && fr.worked.length > 0}
+					<div>
+						<p class="font-medium text-foreground">What worked</p>
+						<ul class="mt-1 list-disc pl-4 text-muted-foreground">
+							{#each fr.worked as item}
+								<li>{item}</li>
+							{/each}
+						</ul>
+					</div>
+				{/if}
+				{#if fr.summary}
+					<p class="whitespace-pre-wrap text-muted-foreground">{fr.summary}</p>
+				{/if}
+			</Card.Content>
+		</Card.Root>
+	{/if}
 
 	<Card.Root class="gap-2 py-3">
 		<Card.Header class="px-3">
