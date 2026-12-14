@@ -340,6 +340,7 @@ export function reduceSwarmEvents(
 	let steers = 0;
 	let reruns = 0;
 	const tokens = { input: 0, output: 0, total: 0 };
+	const threadTokens: Record<string, { input: number; output: number }> = {};
 	let openOrch: SwarmChatEntry | null = null;
 	let turnIndex = -1;
 	let auditorCountedTurn = -1;
@@ -473,6 +474,9 @@ export function reduceSwarmEvents(
 				active.clear();
 				for (const entry of chatMessages) {
 					if (entry.role === 'orchestrator') entry.streaming = false;
+				}
+				if (threads.orchestrator?.state === 'running') {
+					threads.orchestrator.state = 'waiting';
 				}
 				openOrch = null;
 				break;
@@ -617,9 +621,23 @@ export function reduceSwarmEvents(
 				if (agent) active.delete(agent);
 				const { input, output } = tokenPair(d.stats);
 				const tokTotal = input + output;
-				tokens.input += input;
-				tokens.output += output;
-				tokens.total = tokens.input + tokens.output;
+				const key = agent || 'orchestrator';
+				if (tokTotal > 0) {
+					const prev = threadTokens[key] ?? { input: 0, output: 0 };
+					threadTokens[key] = {
+						input: Math.max(prev.input, input),
+						output: Math.max(prev.output, output)
+					};
+					let sumIn = 0;
+					let sumOut = 0;
+					for (const pair of Object.values(threadTokens)) {
+						sumIn += pair.input;
+						sumOut += pair.output;
+					}
+					tokens.input = sumIn;
+					tokens.output = sumOut;
+					tokens.total = sumIn + sumOut;
+				}
 				if (agent === 'orchestrator') {
 					const current = readOpenOrch();
 					if (current) {

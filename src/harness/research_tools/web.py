@@ -60,18 +60,28 @@ async def fetch_url(
     index: int = 0,
 ) -> dict:
     """Fetch a page; returns ``{url, title, text, saved_path}`` with head/tail trimming."""
-    async with httpx.AsyncClient(headers=HEADERS, follow_redirects=True, timeout=timeout, verify=_SSL) as client:
-        if key := os.environ.get("FIRECRAWL_API_KEY"):
-            final_url, title, text = await _firecrawl_scrape(client, url, key)
-        elif "arxiv.org" in url:
-            final_url, title, text = await _direct(client, url)
-        else:
-            try:
-                final_url, title, text = await _exa_fetch(client, url)
-            except Exception:
-                final_url, title, text = "", "", ""
-            if not text.strip():
+    try:
+        async with httpx.AsyncClient(headers=HEADERS, follow_redirects=True, timeout=timeout, verify=_SSL) as client:
+            if key := os.environ.get("FIRECRAWL_API_KEY"):
+                final_url, title, text = await _firecrawl_scrape(client, url, key)
+            elif "arxiv.org" in url:
                 final_url, title, text = await _direct(client, url)
+            else:
+                try:
+                    final_url, title, text = await _exa_fetch(client, url)
+                except Exception:
+                    final_url, title, text = "", "", ""
+                if not text.strip():
+                    final_url, title, text = await _direct(client, url)
+    except httpx.HTTPError as exc:
+        return {
+            "ok": False,
+            "url": url,
+            "title": "",
+            "text": "",
+            "saved_path": "",
+            "error": f"{type(exc).__name__}: {exc}",
+        }
     saved: Path | None = None
     if save_dir is not None and text.strip():
         save_dir.mkdir(parents=True, exist_ok=True)
