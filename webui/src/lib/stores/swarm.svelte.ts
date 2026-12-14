@@ -238,7 +238,12 @@ export class SwarmStore {
 		);
 		if (duplicate) return;
 		this.rawEvents = [...this.rawEvents, ev];
-		if (ev.kind === 'artifact' || ev.kind === 'rollback' || ev.kind === 'snapshot') {
+		if (
+			ev.kind === 'artifact' ||
+			ev.kind === 'rollback' ||
+			ev.kind === 'snapshot' ||
+			ev.kind === 'agent/end'
+		) {
 			void this.refreshArtifacts();
 		}
 		if (ev.kind === 'snapshot' || ev.kind === 'turn/end') {

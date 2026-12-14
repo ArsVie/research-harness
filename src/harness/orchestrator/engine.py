@@ -91,6 +91,7 @@ class StreamingOrchestrator:
         self._stage_failures: dict[str, int] = {}
         self._failed_stages: set[str] = set()
         self._started_stages: set[str] = set()
+        self._audited_stages: set[str] = set()
         self._prior_memory = ""
         self._roots: tuple[Path, ...] = ()
         self._turn_count = 0
@@ -232,6 +233,7 @@ class StreamingOrchestrator:
         self._stage_failures = {}
         self._failed_stages = set()
         self._started_stages = set()
+        self._audited_stages = set()
         self._turn_count = 0
         self._roots = tuple(Path(r) for r in (roots or ()))
         self.ctx = RunContext(
@@ -506,7 +508,7 @@ class StreamingOrchestrator:
             if name == "spawn_expert":
                 role = str(args.get("role", ""))
                 self._mark_stage_start(role, turn_id)
-                return await self.team.spawn(
+                result = await self.team.spawn(
                     role,
                     str(args.get("name", "")),
                     str(args.get("brief", "")),
@@ -515,6 +517,16 @@ class StreamingOrchestrator:
                     tier=args.get("tier") or None,
                     parent_id=turn_id,
                 )
+                if (
+                    role == "qa"
+                    and "implementation" not in self._audited_stages
+                    and isinstance(result, dict)
+                ):
+                    result["reminder"] = (
+                        "Stage 'implementation' has not been audited yet — save artifact/implementation "
+                        "and call audit_stage(stage='implementation')."
+                    )
+                return result
             if name == "expert":
                 action = str(args.get("action") or "status").strip().lower()
                 if action == "message":
@@ -631,7 +643,10 @@ class StreamingOrchestrator:
         self._mark_stage_start(stage, turn_id)
         filename = str(args.get("filename") or _ARTIFACT_FILES.get(stage, f"{stage}.md"))
         path = save_artifact(self.ctx, stage, filename, content)
-        return {"ok": True, "stage": stage, "path": str(path), "chars": len(content)}
+        out: dict[str, Any] = {"ok": True, "stage": stage, "path": str(path), "chars": len(content)}
+        if stage == "spec" and "prd" in self.ctx.artifacts and "prd" not in self._audited_stages:
+            out["reminder"] = "Stage 'prd' has not been audited yet — call audit_stage(stage='prd')."
+        return out
 
     async def _audit_stage(
         self, stage: str, *, turn_id: str | None, auto_rerun: bool | None
@@ -679,6 +694,7 @@ class StreamingOrchestrator:
             self._last_stage_sig.pop(stage, None)
             self._stage_failures.pop(stage, None)
             self._failed_stages.discard(stage)
+            self._audited_stages.add(stage)
             self.pending_rerun = None
             match_stages = {stage, "prd_spec"} if stage == "spec" else {stage}
             for task in self.tasks.list():

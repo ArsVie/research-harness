@@ -172,7 +172,10 @@
 				? 'bg-card text-foreground shadow-sm'
 				: 'text-muted-foreground hover:text-foreground'}"
 			aria-pressed={swarmStore.boardMode === 'files'}
-			onclick={() => (swarmStore.boardMode = 'files')}
+			onclick={() => {
+				swarmStore.boardMode = 'files';
+				void swarmStore.refreshArtifacts();
+			}}
 		>
 			Files &amp; Artifacts
 		</button>

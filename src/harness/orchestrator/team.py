@@ -41,12 +41,13 @@ _ROLE_SCOPE: dict[str, str] = {
     ),
     "implementation": (
         "Scope: write production code and automated tests in workdir matching ../artifacts/prd.md and ../artifacts/spec.md "
-        "using read, ls, find, grep, edit, and write. "
+        "using read, ls, find, grep, edit, and write. Batch multiple edits to the same file into one edit call. "
         "Handoff: return a brief summary of files written and the SMOKE_CMD to verify them."
     ),
     "qa": (
         "Scope: verify the built workdir end-to-end against ../artifacts/prd.md and ../artifacts/spec.md "
-        "by running real test/smoke/interaction commands via bash/powershell. "
+        "by running real test/smoke/interaction commands via bash/powershell. Use read/grep for file inspection "
+        "and combine independent shell checks into fewer bash commands. "
         "Handoff: report observed commands, exit codes, outputs, and any concrete defects in your reply "
         "(the orchestrator saves artifact/qa)."
     ),
