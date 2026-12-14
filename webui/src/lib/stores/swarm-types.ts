@@ -828,6 +828,7 @@ export function reduceSwarmEvents(
 				pendingRerun = null;
 				break;
 			}
+			case 'rerun/approved':
 			case 'rerun/declined': {
 				pendingRerun = null;
 				break;

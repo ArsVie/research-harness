@@ -85,6 +85,8 @@ class StreamingOrchestrator:
         self._roots: tuple[Path, ...] = ()
         self._turn_count = 0
         self._turn_state: dict[str, Any] = {}
+        self._turn_lock = asyncio.Lock()
+        self._busy = False
 
     def set_auto_rerun(self, enabled: bool) -> bool:
         self.auto_rerun = bool(enabled)
@@ -112,6 +114,12 @@ class StreamingOrchestrator:
             yield {"kind": "chunk", "agent": "orchestrator", "data": {"text": "Please provide a message.\n"}}
             return
 
+        if self._busy:
+            await self.steer("orchestrator", message)
+            if self.events and (evs := self.events.read()):
+                yield evs[-1]
+            return
+        self._busy = True
         if friction_audit and self.ctx is None:
             self.settings = replace(self.settings, enable_friction_audit=True)
         self._ensure_run(message, roots, extracts)
@@ -125,29 +133,31 @@ class StreamingOrchestrator:
         step_budget = self.settings.max_steps if max_steps is None else max_steps
 
         async def work() -> None:
-            try:
-                await self._orchestrate_turn(
-                    message, turn_id=turn_ev["id"], auto_rerun=auto_rerun, max_steps=step_budget
-                )
-            except Exception as exc:
-                err = capture_exception(
-                    exc, agent="orchestrator", phase="orchestrator", cause_event_id=turn_ev["id"]
-                )
-                if self.events:
-                    self.events.append("exception", agent="orchestrator", data=err, parent_id=turn_ev["id"])
-                    self.events.append(
-                        "chunk",
-                        agent="orchestrator",
-                        data={"text": f"\nOrchestrator error: {type(exc).__name__}: {exc}\n"},
-                        parent_id=turn_ev["id"],
+            async with self._turn_lock:
+                try:
+                    await self._orchestrate_turn(
+                        message, turn_id=turn_ev["id"], auto_rerun=auto_rerun, max_steps=step_budget
                     )
-                await self.hooks.run(
-                    "on_error",
-                    {"ctx": self.ctx, "agent": "orchestrator", "phase": "orchestrator", "error": err},
-                )
-            finally:
-                if self.events:
-                    self.events.append("turn/end", agent="orchestrator", data={}, parent_id=turn_ev["id"])
+                except Exception as exc:
+                    err = capture_exception(
+                        exc, agent="orchestrator", phase="orchestrator", cause_event_id=turn_ev["id"]
+                    )
+                    if self.events:
+                        self.events.append("exception", agent="orchestrator", data=err, parent_id=turn_ev["id"])
+                        self.events.append(
+                            "chunk",
+                            agent="orchestrator",
+                            data={"text": f"\nOrchestrator error: {type(exc).__name__}: {exc}\n"},
+                            parent_id=turn_ev["id"],
+                        )
+                    await self.hooks.run(
+                        "on_error",
+                        {"ctx": self.ctx, "agent": "orchestrator", "phase": "orchestrator", "error": err},
+                    )
+                finally:
+                    self._busy = False
+                    if self.events:
+                        self.events.append("turn/end", agent="orchestrator", data={}, parent_id=turn_ev["id"])
 
         task = asyncio.create_task(work())
         try:
@@ -166,6 +176,7 @@ class StreamingOrchestrator:
         finally:
             if not task.done():
                 task.cancel()
+                self._busy = False
             start_events.unsubscribe(queue)
             if self.events and self.events is not start_events:
                 self.events.unsubscribe(queue)

@@ -149,7 +149,7 @@ def derive_state(events: list[dict[str, Any]]) -> dict[str, Any]:
             )
         if kind == "rerun/pending":
             pending_rerun = dict(d)
-        elif kind in {"rerun", "rerun/declined"}:
+        elif kind in {"rerun", "rerun/approved", "rerun/declined"}:
             pending_rerun = None
         elif kind == "stage/audit" and d.get("ok"):
             if pending_rerun and pending_rerun.get("from") in {d.get("stage"), phase}:

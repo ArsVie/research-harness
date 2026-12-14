@@ -7,9 +7,16 @@
 	import { swarmStore } from '#lib/stores/swarm.svelte.ts';
 
 	let note = $state('');
+	let submitted = $state(false);
 
 	const pending = $derived(swarmStore.projection.pendingRerun);
-	const visible = $derived(Boolean(pending) && !swarmStore.isArchived);
+	const visible = $derived(Boolean(pending) && !submitted && !swarmStore.isArchived);
+
+	$effect(() => {
+		if (!pending) {
+			submitted = false;
+		}
+	});
 
 	const from = $derived(pending ? String(pending.from || pending.stage || '') : '');
 	const violations = $derived.by((): string[] => {
@@ -21,11 +28,15 @@
 	const fixPrompt = $derived(pending ? String(pending.fix_prompt || '') : '');
 
 	async function approve(): Promise<void> {
+		if (submitted || swarmStore.actionBusy) return;
+		submitted = true;
 		await swarmStore.approveRerun(note.trim());
 		note = '';
 	}
 
 	async function dismiss(): Promise<void> {
+		if (submitted || swarmStore.actionBusy) return;
+		submitted = true;
 		await swarmStore.declineRerun();
 		note = '';
 	}
@@ -62,14 +73,14 @@
 		<Input bind:value={note} placeholder="Optional note for the rerun…" />
 
 		<div class="flex flex-wrap items-center gap-1.5">
-			<Button size="xs" disabled={swarmStore.actionBusy} onclick={() => void approve()}>
+			<Button size="xs" disabled={submitted || swarmStore.actionBusy} onclick={() => void approve()}>
 				<Check class="size-3" />
 				Approve &amp; Fix
 			</Button>
 			<Button
 				variant="outline"
 				size="xs"
-				disabled={swarmStore.actionBusy}
+				disabled={submitted || swarmStore.actionBusy}
 				onclick={() => void dismiss()}
 			>
 				<X class="size-3" />

@@ -72,10 +72,15 @@ class PiRPCSession:
 
     async def stream_send(self, prompt: str) -> AsyncIterator[Delta]:
         await self._spawn()
+        if self._turn is not None and not self._turn.done():
+            await self.steer(prompt)
+            return
         self._final_text = ""
         self._turn = asyncio.get_running_loop().create_future()
         deltas: list[Delta] = []
-        await self._write({"id": self._id("p"), "type": "prompt", "message": prompt})
+        await self._write(
+            {"id": self._id("p"), "type": "prompt", "message": prompt, "streamingBehavior": "steer"}
+        )
         while (delta := await self._queue.get()) is not None:
             deltas.append(delta)
             yield delta

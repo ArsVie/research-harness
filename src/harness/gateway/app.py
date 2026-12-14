@@ -1123,10 +1123,15 @@ def create_app(
     @app.post("/runs/{run_id}/approve")
     async def approve(run_id: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
         orch = find(run_id)
+        pending = orch.pending_rerun
+        if not pending:
+            return {"ok": False, "run_id": run_id, "error": "no pending rerun"}
+        orch.pending_rerun = None
         body = body or {}
         note_text = str(body.get("note") or "").strip()
-        pending = orch.pending_rerun or {}
         stage = str(pending.get("from") or "")
+        if stage:
+            orch._stage_failures.pop(stage, None)
         if note_text:
             prompt = (
                 f"User approved rerun{f' from stage {stage!r}' if stage else ''}. "
@@ -1140,6 +1145,18 @@ def create_app(
         else:
             prompt = "User approved continuation; proceed with fixing the pending stage."
         _maybe_forward(orch)
+        if orch.events:
+            ev = orch.events.append(
+                "rerun/approved",
+                phase=stage,
+                agent="orchestrator",
+                data={"from": stage, "note": note_text},
+            )
+            broadcast(ev)
+
+        if orch.steerer and "orchestrator" in orch.steerer.active_targets():
+            await orch.steer("orchestrator", prompt)
+            return {"ok": True, "run_id": run_id, "delivered": "steered"}
 
         async def work() -> None:
             try:

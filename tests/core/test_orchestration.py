@@ -1123,3 +1123,42 @@ def test_rerun_events_max_reruns_cap_and_replay_with_pi_builtins(tmp_path) -> No
     assert "binding spec" in board.read("implementation/brief")
     assert "binding spec" in board.read("implementation", "implementation/brief.md")
     assert "binding spec" in board.read("board/implementation/brief.md")
+
+
+def test_send_while_busy_routes_as_live_steer(tmp_path) -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+    sessions: list[FakeSession] = []
+
+    async def slow_responder(prompt: str, steers: list[str], role: str) -> str:
+        started.set()
+        await release.wait()
+        return f"Done with steers={steers}"
+
+    def factory(settings, *, role="", tools=None, tool_handler=None, **_kwargs):
+        sess = FakeSession(slow_responder, role=role, tools=tools, tool_handler=tool_handler)
+        sessions.append(sess)
+        return sess
+
+    settings = Settings(
+        runs_dir=tmp_path / "runs",
+        memory_db=tmp_path / "memory.db",
+        enable_web_search=False,
+    )
+    orch = StreamingOrchestrator(settings, session_factory=factory)
+
+    async def scenario() -> None:
+        first = asyncio.create_task(_drain(orch.send("Build a simulator")))
+        await asyncio.wait_for(started.wait(), timeout=2.0)
+        steered_events = await _drain(orch.send("Add wind controls too"))
+        assert len(steered_events) == 1
+        assert steered_events[0]["kind"] == "steer"
+        assert steered_events[0]["data"]["delivered"] == "live"
+        assert sessions[0].steers == ["Add wind controls too"]
+        release.set()
+        first_events = await first
+        turn_starts = [e for e in first_events if e["kind"] == "turn/start"]
+        assert len(turn_starts) == 1
+        await orch.aclose()
+
+    asyncio.run(scenario())

@@ -735,7 +735,10 @@ def test_threads_steer_resume_kill_and_approve_decline(tmp_path: Path) -> None:
             )
             approved = await client.post(f"/runs/{run_id}/approve", json={})
             assert approved.status_code == 200, approved.text
+            assert approved.json().get("ok") is True
             assert approved.json().get("run_id") == run_id
+            dup = await client.post(f"/runs/{run_id}/approve", json={})
+            assert dup.status_code == 200 and dup.json().get("ok") is False
             loop = asyncio.get_running_loop()
             deadline = loop.time() + 30.0
             while loop.time() < deadline:
