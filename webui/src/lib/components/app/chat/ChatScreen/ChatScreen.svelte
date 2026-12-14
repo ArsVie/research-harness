@@ -494,6 +494,26 @@
 									</details>
 								{/if}
 
+								{#if entry.notes && entry.notes.length > 0}
+									<details
+										class="rounded-lg border border-border/50 bg-muted/20"
+										open={Boolean(entry.streaming && !entry.text.trim())}
+									>
+										<summary
+											class="cursor-pointer select-none px-2.5 py-1 text-caption-sm text-muted-foreground hover:text-foreground"
+										>
+											Progress ({entry.notes.length})
+										</summary>
+										<div
+											class="flex flex-col gap-2 border-t border-border/40 px-2.5 py-2 text-caption-sm text-muted-foreground"
+										>
+											{#each entry.notes as note}
+												<div class="whitespace-pre-wrap">{note}</div>
+											{/each}
+										</div>
+									</details>
+								{/if}
+
 								<MarkdownContent content={entry.text || (entry.streaming ? '...' : '')} />
 
 								{#if entry.pills.length > 0}

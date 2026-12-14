@@ -110,6 +110,7 @@ export interface SwarmChatEntry {
 	role: 'user' | 'orchestrator';
 	text: string;
 	thinking?: string;
+	notes?: string[];
 	streaming?: boolean;
 	pills: SwarmActivityPill[];
 	validationWarnings?: string[];
@@ -582,15 +583,7 @@ export function reduceSwarmEvents(
 					const entry = orchTarget(ev);
 					const interim = entry.text.trim();
 					if (interim) {
-						pushPill(entry, {
-							id: `note-${ev.id}`,
-							seq: ev.seq ?? 0,
-							ts: ev.ts ?? 0,
-							kind: 'note',
-							label: interim.length > 90 ? `${interim.slice(0, 89)}…` : interim,
-							detail: interim,
-							status: 'ok'
-						});
+						entry.notes = [...(entry.notes ?? []), interim];
 						entry.text = '';
 					}
 					if (entry.thinking && !entry.thinking.endsWith('\n\n')) {
