@@ -77,18 +77,25 @@ export default function (pi: ExtensionAPI) {
     path.resolve(r),
   );
   const maxCalls = Number(process.env.HARNESS_MAX_TOOL_CALLS || "0");
-  const startedAt = Date.now();
+  let startedAt = Date.now();
   let callCount = 0;
+
+  pi.on("agent_start", async () => {
+    startedAt = Date.now();
+    callCount = 0;
+  });
 
   pi.on("tool_call", async (event) => {
     const name = event.toolName;
-    if (maxCalls > 0 && callCount >= maxCalls) {
+    const input = (event.input as Record<string, unknown>) || {};
+    const isBoardWrite = name === "board" && String(input.action || "").toLowerCase() === "write";
+    if (maxCalls > 0 && callCount >= maxCalls + (isBoardWrite ? 1 : 0)) {
       return {
         block: true,
         reason: `tool call budget (${maxCalls}) reached; return your final summary now`,
       };
     }
-    const raw = String((event.input as Record<string, unknown>)?.path || "").replace(/^@/, "");
+    const raw = String(input.path || "").replace(/^@/, "");
     if ((name === "write" || name === "edit") && raw) {
       const abs = path.resolve(workdir, raw);
       if (!isWithin(workdir, abs)) {
@@ -111,7 +118,9 @@ export default function (pi: ExtensionAPI) {
   if (maxCalls > 0) {
     pi.on("tool_result", async (event) => {
       const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
-      const tag = `\n[tool call ${callCount}/${maxCalls}, ${elapsed}s]`;
+      const remaining = maxCalls - callCount;
+      const hint = remaining <= 3 && remaining >= 0 ? " — wrap up and write your board note soon" : "";
+      const tag = `\n[tool call ${callCount}/${maxCalls}, ${elapsed}s${hint}]`;
       const content = Array.isArray(event.content) ? event.content : [];
       const alreadyTagged = content.some(
         (c) => c.type === "text" && typeof c.text === "string" && /\[(step|tool call) \d+\/\d+,/.test(c.text),

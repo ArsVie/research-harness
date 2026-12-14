@@ -1162,3 +1162,40 @@ def test_send_while_busy_routes_as_live_steer(tmp_path) -> None:
         await orch.aclose()
 
     asyncio.run(scenario())
+
+
+def test_board_write_normalizes_stage_prefix_and_expert_grace_write(tmp_path) -> None:
+    from dataclasses import replace
+
+    from harness.orchestrator.team import ExpertThread
+
+    events = EventLog("board-norm", tmp_path)
+    board = SharedBoard(tmp_path, events)
+    try:
+        path = board.write("planning", "planning/env.md", "runtime facts", agent="scout-env")
+        assert path == tmp_path / "board" / "planning" / "env.md"
+        assert board.read("planning", "env").strip() == "runtime facts"
+        assert board.read("board/planning/env").strip() == "runtime facts"
+    finally:
+        events.close()
+
+    ctx = _ctx(tmp_path / "grace", lambda *_: "ok", run_id="grace-run")
+    ctx.settings = replace(ctx.settings, max_expert_tool_calls=2)
+    team = TeamManager(ctx, SharedBoard(ctx.run_dir, ctx.events), TaskTracker(ctx.events))
+    th = ExpertThread(name="scout-1", role="planning", state="running")
+    handler = team._make_handler(th)
+
+    async def scenario() -> None:
+        r1 = await handler("board", {"action": "read"})
+        r2 = await handler("board", {"action": "read"})
+        r3 = await handler("board", {"action": "write", "stage": "planning", "section": "design", "content": "done"})
+        r4 = await handler("board", {"action": "read"})
+        assert "wrap up and write your board note soon" in r1
+        assert "wrap up and write your board note soon" in r2
+        assert "design.md" in r3
+        assert "tool budget reached" in r4
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        ctx.events.close()

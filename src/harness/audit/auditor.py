@@ -16,11 +16,18 @@ _FINDING_TIER = re.compile(
 )
 _STAGE_BLOCK = re.compile(r"^\s*BLOCK\s*\|\s*([^|]+?)(?:\s*\|\s*FIX:\s*(.+))?$", re.I)
 _STAGE_WARN = re.compile(r"^\s*WARN\s*\|\s*(.+)$", re.I)
-_STAGE_SYSTEM = """You are an independent stage auditor. Judge the supplied stage artifact against the verbatim user request, evidence excerpts, spike outputs, and recalled memories.
+_STAGE_SYSTEM = """You are an independent stage auditor. Judge the supplied stage artifact strictly on that stage's scope against the verbatim user request, evidence excerpts, spike outputs, and recalled memories.
 Reply PASS if it holds; otherwise output one line per finding:
 BLOCK | <concrete defect> | FIX: <exact actionable fix instruction for the producer>
 WARN | <minor caveat>
-Use BLOCK for (a) PIVOTAL claims unsupported by or contradicting their cited source/spike/memory excerpt, or (b) concrete verbatim user requirements missing or broken."""
+Use BLOCK for (a) PIVOTAL claims unsupported by or contradicting their cited source/spike/memory excerpt, or (b) concrete verbatim user requirements missing or broken for this stage."""
+_STAGE_SCOPE: dict[str, str] = {
+    "planning": "Research findings, options/trade-offs, recommended architecture, open risks/spikes, and cited sources (implementation code and function-level contracts belong to later stages).",
+    "prd": "User-facing goals, scope, behaviors, and verifiable acceptance criteria (code and low-level internals belong to spec/implementation).",
+    "spec": "Concrete architecture, file/module layout, data structures, interfaces/contracts, and test/smoke plan.",
+    "implementation": "Runnable code and tests in workdir satisfying the PRD/spec with a working SMOKE_CMD.",
+    "qa": "Observed verification commands, exit codes, and pass/fail evidence against the acceptance criteria.",
+}
 _CITED_URL = re.compile(r"https?://[^\s)\]\"'>|`]+")
 
 
@@ -219,6 +226,7 @@ class Auditor:
             trimmed = trimmed[:24000] + "\n... [truncated by auditor view]"
         parts = [
             f"## Stage: {stage}",
+            f"## Stage scope\n{_STAGE_SCOPE.get(stage, 'Stage deliverable.')}",
             "## Verbatim user request",
             user_prompt,
             f"## Stage artifact ({stage})",

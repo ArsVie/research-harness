@@ -21,6 +21,36 @@ from .tasks import TaskTracker
 from .tools import expert_exclude_tools, expert_extra_builtins, expert_tools, format_tool_output
 
 MAX_EXPERT_TOOL_ROUNDS = 30
+_ROLE_SCOPE: dict[str, str] = {
+    "planning": (
+        "Scope: domain/environment research, design options and trade-offs, recommended architecture, "
+        "open risks/spikes needed, and cited sources. Keep output at research/architecture level "
+        "(leave API contracts and code to PRD/spec and implementation). "
+        "Handoff: save your concise note via board(action='write', stage='planning', section='<name>')."
+    ),
+    "prd_spec": (
+        "Scope: consolidate the PRD (user goals, scope, behaviors, acceptance criteria) and Technical Spec "
+        "(file/module layout, data structures, interfaces/contracts, test & smoke plan); use run_spike to verify "
+        "risky technical assumptions before locking the spec. "
+        "Handoff: write PRD and Spec sections to the board or return them clearly in your reply "
+        "(the orchestrator saves artifact/prd and artifact/spec)."
+    ),
+    "experiment": (
+        "Scope: run focused empirical spikes via run_spike to test concrete hypotheses across inputs/configs. "
+        "Handoff: report measured exit codes, timings, and stdout/conclusion with exp:<id> on the board or in your reply."
+    ),
+    "implementation": (
+        "Scope: write production code and automated tests in workdir matching ../artifacts/prd.md and ../artifacts/spec.md "
+        "using read, ls, find, grep, edit, and write. "
+        "Handoff: return a brief summary of files written and the SMOKE_CMD to verify them."
+    ),
+    "qa": (
+        "Scope: verify the built workdir end-to-end against ../artifacts/prd.md and ../artifacts/spec.md "
+        "by running real test/smoke/interaction commands via bash/powershell. "
+        "Handoff: report observed commands, exit codes, outputs, and any concrete defects in your reply "
+        "(the orchestrator saves artifact/qa)."
+    ),
+}
 __all__ = ["ExpertThread", "TeamManager", "MAX_EXPERT_TOOL_ROUNDS"]
 
 
@@ -81,23 +111,36 @@ class TeamManager:
                 out.append(rel)
         return tuple(out)
 
+    def _workspace_state(self) -> str:
+        wfiles = (
+            sorted(
+                p.relative_to(self.ctx.workdir).as_posix()
+                for p in self.ctx.workdir.rglob("*")
+                if p.is_file() and "__pycache__" not in p.parts
+            )
+            if self.ctx.workdir.is_dir()
+            else []
+        )
+        w_desc = ", ".join(wfiles[:12]) + (f" (+{len(wfiles) - 12} more)" if len(wfiles) > 12 else "") if wfiles else "empty"
+        art_desc = ", ".join(sorted(self.ctx.artifacts)) or "none"
+        board_secs = [f"{s['stage']}/{s['section']}" for s in self.board.list_sections()]
+        b_desc = ", ".join(board_secs[:12]) or "empty"
+        return f"Workspace state: workdir={w_desc}; artifacts={art_desc}; board={b_desc}."
+
     @staticmethod
-    def _expert_system(spec: ExpertSpec, name: str, owned_files: tuple[str, ...]) -> str:
+    def _expert_system(
+        spec: ExpertSpec, name: str, owned_files: tuple[str, ...], workspace_state: str = ""
+    ) -> str:
         lines = [
             f"You are {name} ({spec.name} expert). {spec.role_summary}",
             "Ground every claim in a real source, tool result, or file.",
             "Your cwd is the run's workdir. Saved stage artifacts live in ../artifacts/ "
             "(plan.md, prd.md, spec.md, implementation.md, qa.md); read shared board notes via board(action='read') or ../board/.",
         ]
-        if spec.name in {"planning", "prd_spec", "experiment"}:
-            lines.append("Use read, ls, find, and grep to inspect local files inside allowed roots.")
-        elif spec.name == "implementation":
-            lines.append("Use ls, find, grep, read, edit, and write tools to build files in the workdir.")
-        elif spec.name == "qa":
-            lines.append(
-                "Inspect workdir files with ls, find, grep, and read, run verification tests/commands with bash/powershell, "
-                "and report observed output in your reply (the orchestrator saves artifacts)."
-            )
+        if workspace_state:
+            lines.append(workspace_state)
+        if scope := _ROLE_SCOPE.get(spec.name):
+            lines.append(scope)
         if owned_files:
             lines.append(f"Owned files: {', '.join(owned_files)}.")
         return "\n".join(lines)
@@ -245,8 +288,11 @@ class TeamManager:
             th._turn_calls += 1
             limit = max(1, int(getattr(self.ctx.settings, "max_expert_tool_calls", MAX_EXPERT_TOOL_ROUNDS)))
             elapsed = time.monotonic() - th._turn_t0
-            budget = f"tool call {th._turn_calls}/{limit}, {elapsed:.1f}s"
-            if th._turn_calls > limit:
+            remaining = limit - th._turn_calls
+            hint = " — wrap up and write your board note soon" if 0 <= remaining <= 3 else ""
+            budget = f"tool call {th._turn_calls}/{limit}, {elapsed:.1f}s{hint}"
+            is_board_write = name == "board" and str(args.get("action") or "").strip().lower() == "write"
+            if th._turn_calls > limit + (1 if is_board_write else 0):
                 return format_tool_output(
                     {"ok": False, "error": "tool budget reached; finalize your response now"},
                     budget=budget,
@@ -480,7 +526,7 @@ class TeamManager:
         th.session = self.ctx.session_factory(
             self.ctx.settings,
             role=role,
-            system_prompt=self._expert_system(spec, name, norm_owned),
+            system_prompt=self._expert_system(spec, name, norm_owned, self._workspace_state()),
             model=model,
             cwd=self.ctx.workdir,
             read_only=spec.read_only,
