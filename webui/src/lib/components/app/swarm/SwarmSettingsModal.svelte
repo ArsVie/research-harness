@@ -51,7 +51,7 @@
 		'implementation',
 		'qa',
 		'experiment',
-		'planning',
+		'research',
 		'friction'
 	];
 	const TIERS = ['fast', 'balanced', 'deep'];

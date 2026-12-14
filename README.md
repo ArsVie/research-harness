@@ -122,7 +122,7 @@ npm run build
 Roles map to three configurable intelligence tiers (`fast`, `balanced`, `deep`):
 - **`deep`:** `orchestrator`, `auditor`, `prd_spec`
 - **`balanced`:** `implementation`, `qa`, `experiment`
-- **`fast`:** `planning`, `friction`
+- **`fast`:** `research`, `friction`
 
 Mix providers or override tiers per role via CLI flags, environment variables, or `/api/config`:
 

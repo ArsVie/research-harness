@@ -7,7 +7,7 @@
 
 	const STAGES = ['planning', 'prd', 'spec', 'implementation', 'qa'] as const;
 
-	const STAGE_ALIASES: Record<string, string> = { prd_spec: 'prd' };
+	const STAGE_ALIASES: Record<string, string> = { prd_spec: 'prd', research: 'planning' };
 	const STAGE_LABELS: Record<string, string> = {
 		planning: 'planning',
 		prd: 'prd',

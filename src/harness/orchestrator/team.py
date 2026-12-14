@@ -22,7 +22,7 @@ from .tools import expert_exclude_tools, expert_extra_builtins, expert_tools, fo
 
 MAX_EXPERT_TOOL_ROUNDS = 30
 _ROLE_SCOPE: dict[str, str] = {
-    "planning": (
+    "research": (
         "Scope: domain/environment research, design options and trade-offs, recommended architecture, "
         "open risks/spikes needed, and cited sources. Keep output at research/architecture level "
         "(leave API contracts and code to PRD/spec and implementation). "

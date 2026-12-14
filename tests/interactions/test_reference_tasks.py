@@ -439,7 +439,7 @@ def _task_responder(smoke_name: str, kind: str):
     qa_md = "## Verification\nQA verified exit 0 from the smoke test.\n"
 
     def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             return plan
         if role == "prd_spec":
             state["prd"] += 1
@@ -461,7 +461,7 @@ def _task_responder(smoke_name: str, kind: str):
         if step == 1:
             return _tool_block(
                 {"tool": "tasks", "args": {"action": "create", "title": f"Build the {kind} MVP", "stage": "planning", "owner": "planner", "artifact": "plan.md"}},
-                {"tool": "spawn_expert", "args": {"role": "planning", "name": "planner", "brief": "Research and plan the MVP."}},
+                {"tool": "spawn_expert", "args": {"role": "research", "name": "planner", "brief": "Research and plan the MVP."}},
             )
         if step == 2:
             return _tool_block({"tool": "write", "args": {"target": "artifact/planning", "content": plan}})
@@ -645,7 +645,7 @@ def test_reference_physics_engine_with_spike(tmp_path) -> None:
     qa_md = "## Verification\nQA verified exit 0 from the smoke test.\n"
 
     def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             return plan
         if role == "prd_spec":
             if "## Tool Results" in prompt:
@@ -678,7 +678,7 @@ def test_reference_physics_engine_with_spike(tmp_path) -> None:
         if step == 1:
             return _tool_block(
                 {"tool": "tasks", "args": {"action": "create", "title": "Build the 2D physics engine", "stage": "planning", "owner": "planner", "artifact": "plan.md"}},
-                {"tool": "spawn_expert", "args": {"role": "planning", "name": "planner", "brief": "Research and plan the engine."}},
+                {"tool": "spawn_expert", "args": {"role": "research", "name": "planner", "brief": "Research and plan the engine."}},
             )
         if step == 2:
             return _tool_block({"tool": "write", "args": {"target": "artifact/planning", "content": plan}})

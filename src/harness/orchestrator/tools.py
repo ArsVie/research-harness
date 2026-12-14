@@ -9,6 +9,8 @@ from ..runtime.protocol import ToolSpec
 
 
 def _prop(spec: Any) -> dict[str, Any]:
+    if isinstance(spec, dict):
+        return spec
     if isinstance(spec, tuple):
         return {"type": "string", "enum": list(spec)}
     if isinstance(spec, list):
@@ -32,7 +34,7 @@ def _tool(
 
 
 _STAGES = ("planning", "prd", "spec", "implementation", "qa")
-_ROLES = ("planning", "prd_spec", "experiment", "implementation", "qa")
+_ROLES = ("research", "prd_spec", "experiment", "implementation", "qa")
 _TIERS = ("fast", "balanced", "deep")
 _TASK_STATUSES = ("pending", "in_progress", "blocked", "done", "failed", "stale")
 
@@ -89,14 +91,18 @@ _RUN_SPIKE = _tool(
 ORCHESTRATOR_TOOLS: list[ToolSpec] = [
     _tool(
         "spawn_expert",
-        "Spawn a fresh specialist expert thread. Emit multiple calls in one turn to run scouts or disjoint-file implementers in parallel.",
+        "Spawn a fresh specialist expert thread. Emit multiple calls in one turn to run research scouts or disjoint-file implementers in parallel. Omit tier on normal spawns so the configured per-role default applies.",
         {
             "role": _ROLES,
             "name": "string",
             "brief": "string",
             "task_id": "string",
             "owned_files": ["string"],
-            "tier": _TIERS,
+            "tier": {
+                "type": "string",
+                "enum": list(_TIERS),
+                "description": "Optional override. Omit on normal spawns to use the configured per-role default (e.g. research=fast, implementation=balanced, prd_spec=deep); only pass when escalating a retry.",
+            },
         },
         ("role", "name", "brief"),
     ),
@@ -144,7 +150,7 @@ ORCHESTRATOR_TOOLS: list[ToolSpec] = [
 ]
 
 _ROLE_EXTRA_TOOLS: dict[str, tuple[ToolSpec, ...]] = {
-    "planning": (_WEB,),
+    "research": (_WEB,),
     "prd_spec": (_WEB, _RUN_SPIKE),
     "experiment": (_RUN_SPIKE,),
     "implementation": (),
@@ -152,7 +158,7 @@ _ROLE_EXTRA_TOOLS: dict[str, tuple[ToolSpec, ...]] = {
 }
 
 _ROLE_EXCLUDE_BUILTINS: dict[str, tuple[str, ...]] = {
-    "planning": ("edit", "write", "bash", "powershell"),
+    "research": ("edit", "write", "bash", "powershell"),
     "prd_spec": ("edit", "write", "bash", "powershell"),
     "experiment": ("edit", "write", "bash", "powershell"),
     "implementation": ("bash", "powershell"),
@@ -160,7 +166,7 @@ _ROLE_EXCLUDE_BUILTINS: dict[str, tuple[str, ...]] = {
 }
 
 _ROLE_EXTRA_BUILTINS: dict[str, tuple[str, ...]] = {
-    "planning": ("ls", "find", "grep"),
+    "research": ("ls", "find", "grep"),
     "prd_spec": ("ls", "find", "grep"),
     "experiment": ("ls", "find", "grep"),
     "implementation": ("ls", "find", "grep"),

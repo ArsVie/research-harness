@@ -103,7 +103,7 @@ def test_orchestrator_parallel_scouts_single_prd_disjoint_impl_and_stage_audits(
     step = {"n": 0}
 
     async def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             in_flight["planning"] += 1
             in_flight["max_planning"] = max(in_flight["max_planning"], in_flight["planning"])
             await asyncio.sleep(0.03)
@@ -146,8 +146,8 @@ def test_orchestrator_parallel_scouts_single_prd_disjoint_impl_and_stage_audits(
                 return (
                     "Starting parallel research.\n",
                     _tools(
-                        ("spawn_expert", {"role": "planning", "name": "scout-web", "brief": "Scout web", "task_id": "T1"}),
-                        ("spawn_expert", {"role": "planning", "name": "scout-files", "brief": "Scout files"}),
+                        ("spawn_expert", {"role": "research", "name": "scout-web", "brief": "Scout web", "task_id": "T1"}),
+                        ("spawn_expert", {"role": "research", "name": "scout-files", "brief": "Scout files"}),
                     ),
                 )
             if n == 3:
@@ -280,7 +280,7 @@ def test_tiers_message_expert_vs_kill_respawn_escalation(tmp_path, monkeypatch) 
     assert resolve_role_tier(base, "implementation") == "balanced"
     assert resolve_role_tier(base, "qa") == "balanced"
     assert resolve_role_tier(base, "experiment") == "balanced"
-    assert resolve_role_tier(base, "planning") == "fast"
+    assert resolve_role_tier(base, "research") == "fast"
     assert DEFAULT_ROLE_TIERS["experiment"] == "balanced"
     assert all("flash-fast" not in m for m in DEFAULT_PROVIDER_TIERS["command-code"].values())
 
@@ -292,18 +292,18 @@ def test_tiers_message_expert_vs_kill_respawn_escalation(tmp_path, monkeypatch) 
 
     custom = Settings(
         provider="command-code",
-        role_tiers="planning=balanced,orchestrator=balanced",
+        role_tiers="research=balanced,orchestrator=balanced",
         tier_models="fast=custom/f,balanced=custom/b,deep=custom/d",
     )
-    assert resolve_role_model(custom, "planning") == ("balanced", "custom/b")
+    assert resolve_role_model(custom, "research") == ("balanced", "custom/b")
     assert resolve_role_model(custom, "orchestrator") == ("balanced", "custom/b")
     assert resolve_role_model(custom, "auditor") == ("deep", "custom/d")
 
     monkeypatch.setenv("HARNESS_ROLE_TIERS", '{"qa":"deep"}')
     monkeypatch.setenv("HARNESS_TIER_MODELS", "deep=env/deep-model")
-    ns = _parser().parse_args(["tui", "--role-tier", "planning=balanced", "--tier-model", "balanced=cli/bal"])
+    ns = _parser().parse_args(["tui", "--role-tier", "research=balanced", "--tier-model", "balanced=cli/bal"])
     cli_cfg = _settings(ns)
-    assert resolve_role_tier(cli_cfg, "planning") == "balanced"
+    assert resolve_role_tier(cli_cfg, "research") == "balanced"
     assert resolve_model(cli_cfg, "balanced") == "cli/bal"
     assert resolve_model(cli_cfg, "deep") == "env/deep-model"
 
@@ -442,7 +442,7 @@ def test_snapshots_diff_rollback_wire_replay_and_fork(tmp_path) -> None:
     step = {"n": 0}
 
     def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             return "## Plan\nPIVOTAL: local -> inference(prompt): ok"
         if role == "prd_spec":
             return "# PRD\n## Requirements\n# Spec\n## API Interface\nPrint version."
@@ -470,7 +470,7 @@ def test_snapshots_diff_rollback_wire_replay_and_fork(tmp_path) -> None:
             turn["n"] = 1
             step["n"] += 1
             if step["n"] == 1:
-                return _tool("spawn_expert", role="planning", name="plan-1", brief="Plan")
+                return _tool("spawn_expert", role="research", name="plan-1", brief="Plan")
             if step["n"] == 2:
                 return _tool("write", target="artifact/planning", content="## Plan\nPIVOTAL: ok -> inference(prompt): ok")
             if step["n"] == 3:
@@ -557,7 +557,7 @@ def test_snapshots_diff_rollback_wire_replay_and_fork(tmp_path) -> None:
 
     def fork_responder(prompt: str, steers: list[str], role: str):
         fork_roles.append(role)
-        if role in {"planning", "prd_spec"}:
+        if role in {"research", "prd_spec"}:
             raise AssertionError(f"{role} must not re-execute on fork")
         if role == "orchestrator":
             fork_orch_prompts.append(prompt)
@@ -582,7 +582,7 @@ def test_snapshots_diff_rollback_wire_replay_and_fork(tmp_path) -> None:
         fork_events = asyncio.run(
             _drain(fork.fork_from(source_dir, from_phase="implementation", message="v2 tweak"))
         )
-        assert fork_roles.count("planning") == 0
+        assert fork_roles.count("research") == 0
         assert fork_roles.count("prd_spec") == 0
         assert any(e["kind"] == "fork" and e["data"]["source_run"] == source_dir.name for e in fork_events)
         assert any("v2 tweak" in p for p in fork_orch_prompts)
@@ -719,7 +719,7 @@ def test_hook_registry_orders_isolates_and_fires_live_execution_hooks(tmp_path) 
     step = {"n": 0}
 
     def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             if "## Tool Results" not in prompt:
                 return _tool("board", action="write", stage="planning", section="notes", content="ok")
             return "Plan ready."
@@ -727,7 +727,7 @@ def test_hook_registry_orders_isolates_and_fires_live_execution_hooks(tmp_path) 
             return "PASS"
         step["n"] += 1
         if step["n"] == 1:
-            return _tool("spawn_expert", role="planning", name="scout", brief="Plan")
+            return _tool("spawn_expert", role="research", name="scout", brief="Plan")
         if step["n"] == 2:
             return _tool("write", target="artifact/planning", content="## Plan")
         if step["n"] == 3:
@@ -786,14 +786,14 @@ def test_native_tool_schemas_and_pi_bridge_http_callback() -> None:
         "audit_stage",
         "run",
     ]
-    assert {t["name"] for t in expert_tools("planning")} == {"tasks", "board", "web"}
+    assert {t["name"] for t in expert_tools("research")} == {"tasks", "board", "web"}
     assert {t["name"] for t in expert_tools("prd_spec")} == {"tasks", "board", "web", "run_spike"}
     assert {t["name"] for t in expert_tools("implementation")} == {"tasks", "board"}
     assert {t["name"] for t in expert_tools("qa")} == {"tasks", "board"}
     assert expert_exclude_tools("implementation") == ("bash", "powershell")
     assert expert_exclude_tools("qa") == ("edit", "write")
-    assert expert_exclude_tools("planning") == ("edit", "write", "bash", "powershell")
-    assert expert_extra_builtins("planning") == ("ls", "find", "grep")
+    assert expert_exclude_tools("research") == ("edit", "write", "bash", "powershell")
+    assert expert_extra_builtins("research") == ("ls", "find", "grep")
     assert expert_extra_builtins("prd_spec") == ("ls", "find", "grep")
     assert expert_extra_builtins("experiment") == ("ls", "find", "grep")
     assert expert_extra_builtins("implementation") == ("ls", "find", "grep")
@@ -801,11 +801,11 @@ def test_native_tool_schemas_and_pi_bridge_http_callback() -> None:
 
     plan_sess = PiRPCSession(
         Settings(context_window=65536, max_tokens=8192),
-        role="planning",
-        tools=expert_tools("planning"),
+        role="research",
+        tools=expert_tools("research"),
         tool_handler=lambda n, a: None,
-        exclude_tools=expert_exclude_tools("planning"),
-        extra_builtins=expert_extra_builtins("planning"),
+        exclude_tools=expert_exclude_tools("research"),
+        extra_builtins=expert_extra_builtins("research"),
     )
     plan_args, _ = plan_sess._build_env_and_args()
     assert "--no-mcp" in plan_args
@@ -888,7 +888,7 @@ def test_unified_pi_runtime_handles_all_providers_endpoints_and_efforts(monkeypa
     assert bal_spec.provider == "openrouter"
     assert bal_spec.effort == "medium"
 
-    fast_spec = resolve_model_spec(cfg, role="planning")
+    fast_spec = resolve_model_spec(cfg, role="research")
     assert fast_spec.provider == "local"
     assert fast_spec.model == "Qwen3.6-35B-A3B"
     assert fast_spec.base_url == cfg.local_url
@@ -1013,7 +1013,7 @@ def test_tool_results_include_step_round_and_elapsed_time_budget(tmp_path) -> No
     step = {"n": 0}
 
     def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             seen_expert.append(prompt)
             if "## Tool Results" not in prompt:
                 return _tool("board", action="write", stage="planning", section="s", content="ok")
@@ -1021,7 +1021,7 @@ def test_tool_results_include_step_round_and_elapsed_time_budget(tmp_path) -> No
         seen_orch.append(prompt)
         step["n"] += 1
         if step["n"] == 1:
-            return _tool("spawn_expert", role="planning", name="scout", brief="Check")
+            return _tool("spawn_expert", role="research", name="scout", brief="Check")
         return "All done."
 
     settings = Settings(
@@ -1110,7 +1110,7 @@ def test_rerun_events_max_reruns_cap_and_replay_with_pi_builtins(tmp_path) -> No
                 {"name": "board", "args": {"action": "write", "stage": "planning", "section": "s", "content": "x"}},
             ],
         ),
-        role="planning",
+        role="research",
         tool_handler=handler,
     )
     deltas = asyncio.run(_drain(replay_sess.stream_send("go")))
@@ -1182,7 +1182,7 @@ def test_board_write_normalizes_stage_prefix_and_expert_grace_write(tmp_path) ->
     ctx = _ctx(tmp_path / "grace", lambda *_: "ok", run_id="grace-run")
     ctx.settings = replace(ctx.settings, max_expert_tool_calls=2)
     team = TeamManager(ctx, SharedBoard(ctx.run_dir, ctx.events), TaskTracker(ctx.events))
-    th = ExpertThread(name="scout-1", role="planning", state="running")
+    th = ExpertThread(name="scout-1", role="research", state="running")
     handler = team._make_handler(th)
 
     async def scenario() -> None:

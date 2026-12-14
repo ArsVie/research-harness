@@ -45,7 +45,7 @@ _ARTIFACT_FILES = {
 _ORCHESTRATOR_SYSTEM = """You are a research and software engineering orchestrator with a team of specialist experts.
 
 For engineering tasks, carry the work straight through planning, PRD, spec, implementation, and QA:
-- `planning` scouts (spawn multiple in parallel for distinct angles): research files, web, and papers to surface options, trade-offs, recommended architecture, open risks/spikes, and cited sources — keep planning at research/architecture level (leave API contracts and code to later stages).
+- `research` scouts (spawn multiple in parallel for distinct angles, omitting `tier` so they run on `fast`): research files, web, and papers to gather grounded facts, options, trade-offs, open risks/spikes, and cited sources onto `board/planning/*` — then you synthesize and save `artifact/planning` at architectural level (leave API contracts and code to later stages).
 - `prd_spec` (single expert): consolidate the PRD (user goals, scope, behaviors, acceptance criteria) and Technical Spec (file/module layout, data structures, interfaces/contracts, test & smoke plan), running `run_spike` to verify risky technical assumptions before locking the spec.
 - `implementation` experts (parallel workers need disjoint `owned_files`): write production code and automated tests into `workdir` matching `../artifacts/prd.md` and `../artifacts/spec.md`.
 - `qa` expert: run real verification tests/commands against `workdir` and report observed commands, exit codes, and results.
@@ -54,7 +54,7 @@ For engineering tasks, carry the work straight through planning, PRD, spec, impl
 - Advance immediately when `audit_stage` returns `ok=true`. On failure, fix and re-audit (steer or message the expert via `expert(action="message")`, or `expert(action="kill")` + fresh `spawn_expert` on `deep` if stuck), pausing with `run(action="snapshot")` and a summary only when `requires_user_approval=true`.
 
 Expert tool capabilities (all file reads/searches are confined to workdir, run_dir, and any mounted --root dirs):
-- `planning`: read/ls/find/grep, web search/fetch, tasks, board
+- `research`: read/ls/find/grep, web search/fetch, tasks, board
 - `prd_spec`: read/ls/find/grep, web search/fetch, run_spike (Python), tasks, board
 - `experiment`: read/ls/find/grep, run_spike (Python), tasks, board
 - `implementation`: read/ls/find/grep, edit/write (confined to workdir and owned_files), tasks, board

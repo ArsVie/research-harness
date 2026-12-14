@@ -133,7 +133,7 @@ def test_zero_mode_conversation_task_clarification_change_and_board_cli(tmp_path
     state = {"turn": 0, "step": 0}
 
     def responder(prompt: str, steers: list[str], role: str):
-        if role == "planning":
+        if role == "research":
             return f"## Plan\nRead notes.\nPIVOTAL: notes exist -> {notes}"
         if role == "prd_spec":
             return f"# PRD\n## Requirements\n# Spec\n## API Interface\nPIVOTAL: plan applies -> {notes}"
@@ -173,7 +173,7 @@ def test_zero_mode_conversation_task_clarification_change_and_board_cli(tmp_path
                 return _tool("tasks", action="create", title="Plan notes tool", stage="planning", owner="planner")
             if state["step"] == 2:
                 return _tools(
-                    ("spawn_expert", {"role": "planning", "name": "planner", "brief": "Plan", "task_id": "T1"}),
+                    ("spawn_expert", {"role": "research", "name": "planner", "brief": "Plan", "task_id": "T1"}),
                     ("write", {"target": "board/planning/summary", "content": "Read notes.md"}),
                 )
             if state["step"] == 3:

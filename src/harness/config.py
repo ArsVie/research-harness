@@ -30,7 +30,7 @@ DEFAULT_ROLE_TIERS: dict[str, str] = {
     "implementation": "balanced",
     "qa": "balanced",
     "experiment": "balanced",
-    "planning": "fast",
+    "research": "fast",
     "friction": "fast",
 }
 _ROLE_ALIASES: dict[str, str] = {"prd": "prd_spec", "spec": "prd_spec"}

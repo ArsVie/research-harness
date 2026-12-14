@@ -36,7 +36,7 @@ class ExpertSpec:
 
 
 ROSTER: tuple[ExpertSpec, ...] = (
-    ExpertSpec("planning", "planning", "Research the prompt and produce a cited plan.", True, True, True, "fast"),
+    ExpertSpec("research", "planning", "Research files, web, and papers to gather grounded facts, options, and sources.", True, True, True, "fast"),
     ExpertSpec("prd_spec", "prd_spec", "Turn the plan into a consolidated PRD and spec.", False, True, True, "deep"),
     ExpertSpec("experiment", "experiment", "Run spikes to verify pivotal claims empirically.", True, False, True, "balanced"),
     ExpertSpec("implementation", "implementation", "Write a runnable MVP into the workdir.", True, False, False, "balanced"),

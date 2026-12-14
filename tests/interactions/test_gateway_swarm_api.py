@@ -81,7 +81,7 @@ def _make_responder():
                     {
                         "tool": "spawn_expert",
                         "args": {
-                            "role": "planning",
+                            "role": "research",
                             "name": "plan_recon",
                             "brief": "Plan",
                         },
@@ -151,9 +151,9 @@ def _make_responder():
                     {"tool": "run", "args": {"action": "snapshot", "reason": "v1"}},
                 )
             return "Done: app.py is ready."
-        if role == "planning":
-            n = role_calls.get("planning", 0)
-            role_calls["planning"] = n + 1
+        if role == "research":
+            n = role_calls.get("research", 0)
+            role_calls["research"] = n + 1
             if n == 0:
                 return _tools(
                     {
@@ -483,7 +483,7 @@ def test_config_get_post_redacts_api_keys_and_updates_tiers(tmp_path: Path) -> N
                     "implementation": "deep",
                     "qa": "balanced",
                     "experiment": "fast",
-                    "planning": "balanced",
+                    "research": "balanced",
                 },
                 "tier_models": {
                     "fast": "model-fast",

@@ -33,7 +33,7 @@ Pure projections exported from `events.py`:
 Native JSON-Schema tool definitions registered into Pi via `pi.registerTool(...)` over a Bearer-authenticated localhost HTTP bridge, paired with role-scoped Pi built-ins:
 - **Orchestrator (7 native tools, `--no-builtin-tools`):** `spawn_expert`, `expert` (`message | kill | status`), `tasks` (`create | update | list`), `read`, `write`, `audit_stage`, `run` (`snapshot | diff | rollback | friction | new`).
 - **Experts (role-scoped Pi built-ins + 2–4 custom Harness tools):**
-  - `planning`: Pi `read`, `ls`, `find`, `grep` (confined to `HARNESS_READ_ROOTS`) + custom `tasks`, `board`, `web`.
+  - `research`: Pi `read`, `ls`, `find`, `grep` (confined to `HARNESS_READ_ROOTS`) + custom `tasks`, `board`, `web`.
   - `prd_spec`: Pi `read`, `ls`, `find`, `grep` + custom `tasks`, `board`, `web`, `run_spike`.
   - `experiment`: Pi `read`, `ls`, `find`, `grep` + custom `tasks`, `board`, `run_spike`.
   - `implementation`: Pi `read`, `ls`, `find`, `grep`, `edit`, `write` (confined to `HARNESS_WORKDIR` + `HARNESS_OWNED_FILES` / `HARNESS_READ_ROOTS`) + custom `tasks`, `board`.
@@ -93,7 +93,7 @@ Sanitizes `stage` and `section` to `[a-z0-9_-]` so path traversal is impossible 
 - Default role→tier assignments (resolved via `resolve_role_tier` / `resolve_role_model`):
   - `deep`: `orchestrator`, `auditor`, `prd_spec` (`prd`/`spec`)
   - `balanced`: `implementation`, `qa`, `experiment`
-  - `fast`: `planning`, `friction`
+  - `fast`: `research`, `friction`
 - Configurable runtime budgets & timeouts in `Settings` (all overridable via `HARNESS_*` env vars and `/api/config`): `max_reruns` (`2`), `max_steps` (`80`), `max_expert_tool_calls` (`30`), `smoke_timeout_s` (`60.0`), `spike_timeout_s` (`20.0`), `web_timeout_s` (`15.0`), `context_window` (`128000`), `max_tokens` (`16384`).
 
 ### 7. `src/harness/orchestrator/team.py`

@@ -40,7 +40,7 @@ def _make_responder():
                 return _tools(
                     {
                         "tool": "spawn_expert",
-                        "args": {"role": "planning", "name": "planning", "brief": "Plan"},
+                        "args": {"role": "research", "name": "research", "brief": "Plan"},
                     }
                 )
             if step == 2:
@@ -75,7 +75,7 @@ def _make_responder():
             if step == 5:
                 return _tools({"tool": "audit_stage", "args": {"stage": "implementation"}})
             return "Done: app.py is ready."
-        if role == "planning":
+        if role == "research":
             return "## Plan\nUse app.py."
         if role == "implementation":
             if "## Tool Results" in _prompt:
@@ -300,7 +300,7 @@ def test_panel_api_turn_live_sync_and_file_viewer(tmp_path: Path) -> None:
             assert state["run_id"] == run_id
             roster = {row["name"]: row for row in state["roster"]}
             assert roster["prd_spec"]["parallel_allowed"] is False
-            assert "planning" in roster
+            assert "research" in roster
 
             snap = await client.get("/api/stream?follow=false")
             assert snap.status_code == 200
