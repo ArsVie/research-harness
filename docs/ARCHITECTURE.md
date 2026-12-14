@@ -46,7 +46,7 @@ Native JSON-Schema tool definitions registered into Pi via `pi.registerTool(...)
 ```python
 class TaskTracker:
     def __init__(self, events: EventLog) -> None: ...
-    def create(self, title: str, *, stage: str, owner: str = "", depends_on: list[str] | None = None, artifact: str = "", parent_id: str | None = None) -> dict[str, Any]: ...
+    def create(self, title: str, *, stage: str, owner: str = "", depends_on: list[str] | None = None, artifact: str = "", task_id: str = "", parent_id: str | None = None) -> dict[str, Any]: ...
     def update(self, task_id: str, *, status: str | None = None, owner: str | None = None, notes: str = "", artifact: str | None = None, increment_attempt: bool = False, parent_id: str | None = None) -> dict[str, Any]: ...
     def list(self, *, stage: str | None = None, status: str | None = None) -> list[dict[str, Any]]: ...
     def format_table(self) -> str: ...
@@ -75,7 +75,7 @@ Sanitizes `stage` and `section` to `[a-z0-9_-]` so path traversal is impossible 
   - `qa`: verbatim fidelity on `qa` + non-empty verification report/transcript.
 - In `auditor.py`:
   - `AuditVerdict` adds `fix_prompt: str = ""` and `deterministic_ok: bool = True` (all existing fields kept!).
-  - `Auditor.audit_stage(stage: str, *, user_prompt: str, artifacts: dict[str, str], workdir: Path, known_sources=None, roots=None, extracts=None, evidence_block="", spike_summaries=None, parent_id=None) -> AuditVerdict`:
+  - `Auditor.audit_stage(stage: str, *, user_prompt: str, artifacts: dict[str, str], workdir: Path, known_sources=None, roots=None, extracts=None, evidence_block="", source_excerpts=None, spike_summaries=None, recalled_memory="", parent_id=None) -> AuditVerdict`:
     1. Runs `check_stage_deterministic` FIRST.
     2. If violations exist: emits `audit/verdict` + `stage/audit` with `deterministic_ok=False, ok=False, fix_prompt="Fix these deterministic violations in <stage>:\n- ..."`, returns immediately (ZERO LLM tokens spent!).
     3. If deterministic passes and `settings.llm_audit` is True: invokes fresh read-only Auditor session (`tier="deep"`) seeing stage artifact + verbatim request + `evidence_block` + `spike_summaries`.
@@ -94,7 +94,7 @@ Sanitizes `stage` and `section` to `[a-z0-9_-]` so path traversal is impossible 
   - `deep`: `orchestrator`, `auditor`, `prd_spec` (`prd`/`spec`)
   - `balanced`: `implementation`, `qa`, `experiment`
   - `fast`: `research`, `friction`
-- Configurable runtime budgets & timeouts in `Settings` (all overridable via `HARNESS_*` env vars and `/api/config`): `max_reruns` (`2`), `max_steps` (`80`), `max_expert_tool_calls` (`30`), `smoke_timeout_s` (`60.0`), `spike_timeout_s` (`20.0`), `web_timeout_s` (`15.0`), `context_window` (`128000`), `max_tokens` (`16384`).
+- Configurable runtime budgets & timeouts in `Settings` (all overridable via `HARNESS_*` env vars and `/api/config`): `max_reruns` (`2`), `max_qa_impl_cycles` (`3`, `0` = unlimited), `max_steps` (`80`), `role_tool_budgets` (defaults: `research=25`, `prd_spec=35`, `experiment=45`, `qa=50`, `implementation=60`, `orchestrator=80`), `smoke_timeout_s` (`60.0`), `spike_timeout_s` (`20.0`), `web_timeout_s` (`15.0`), `context_window` (`128000`), `max_tokens` (`16384`).
 
 ### 7. `src/harness/orchestrator/team.py`
 ```python

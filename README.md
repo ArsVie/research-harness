@@ -95,16 +95,16 @@ Each run writes a self-contained directory at `runs/<run_id>/` containing `event
 
 ## WebUI & OpenAI-Compatible Gateway
 
-Start the FastAPI Gateway and built-in Swarm WebUI (extended from `llama.cpp`'s MIT-licensed SvelteKit WebUI):
+Start the FastAPI Gateway and built-in Team WebUI (extended from `llama.cpp`'s MIT-licensed SvelteKit WebUI):
 
 ```bash
 uv run python main.py serve --port 8090
 ```
 
-Open `http://127.0.0.1:8090/` for the zero-mode Orchestrator chat alongside the 4-tab Swarm dock:
-- **Overview:** verbatim goal, 5-stage audit stepper (`det` vs `llm` verdicts + `fix_prompt`), grouped Task Tracker, Snapshots/Diff/Rollback, and Friction Audit trigger.
-- **Board:** live team feed plus a file browser for shared board notes, stage artifacts, and generated workdir files.
-- **Members:** live expert roster (`running`, `waiting` 0-token idle, `done`, `failed`, `killed`) with isolated per-thread transcripts, tool calls, inline Steer/Resume, and Kill.
+Open `http://127.0.0.1:8090/` for the zero-mode Orchestrator chat (with collapsible live **Thinking**, step-by-step **Activity**, and prompt-titled run sidebar) alongside the 4-tab Team dock:
+- **Overview:** verbatim goal, 5-stage audit stepper (`det` vs `llm` verdicts + `fix_prompt`), grouped Task Tracker, Snapshots/Diff/Rollback, and on-demand Friction Audit card (works on archived runs too).
+- **Board:** live team feed plus a file browser for shared board notes, stage artifacts, and generated workdir files (with **Open** in browser tab and **Explorer** reveal).
+- **Members:** live expert roster (`running`, `idle`, `done`, `failed`, `killed`) with per-member token counts, isolated per-thread transcripts, tool calls, inline Steer/Resume, and Kill.
 - **Graph:** live delegation topology and an `events.jsonl` Timeline Scrubber (`seq 1..N`).
 
 The Gateway also exposes OpenAI-compatible `/v1/chat/completions` & `/v1/models` endpoints (for connecting Open WebUI or other OpenAI clients; see [openwebui/harness_pipe.py](openwebui/harness_pipe.py)) and a redacted runtime configuration API at `/api/config`.
@@ -147,8 +147,9 @@ Key environment variables (all optional, with defaults in [src/harness/config.py
 | `HARNESS_ROLE_TIERS` / `HARNESS_TIER_MODELS` / `HARNESS_TIER_EFFORTS` | — | Comma-separated `k=v` or JSON overrides |
 | `HARNESS_AUTO_RERUN` | `false` | Auto-retry semantic audit failures without pausing (`true` by default in `run`) |
 | `HARNESS_MAX_RERUNS` | `2` | Maximum automatic stage retries before requiring user approval |
+| `HARNESS_MAX_QA_IMPL_CYCLES` | `3` | Maximum QA ↔ implementation fix rounds (`0` = unlimited) before pausing for approval |
 | `HARNESS_MAX_STEPS` | `80` | Orchestrator tool-call step budget per turn |
-| `HARNESS_MAX_EXPERT_TOOL_CALLS` | `30` | Per-turn tool-call budget for each expert thread |
+| `HARNESS_ROLE_TOOL_BUDGETS` | per-role | Per-role max tool calls (`research=25`, `prd_spec=35`, `experiment=45`, `qa=50`, `implementation=60`, `orchestrator=80`) |
 | `HARNESS_SMOKE_TIMEOUT_S` / `HARNESS_SPIKE_TIMEOUT_S` / `HARNESS_WEB_TIMEOUT_S` | `60` / `20` / `15` | Subprocess & web request timeouts (seconds) |
 | `HARNESS_CONTEXT_WINDOW` / `HARNESS_MAX_TOKENS` | `128000` / `16384` | Context and output token limits for custom/local endpoints |
 | `HARNESS_ENABLE_FRICTION_AUDIT` | `false` | Automatically condense run friction & lessons into SQLite memory |

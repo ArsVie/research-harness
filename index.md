@@ -68,7 +68,7 @@ main.py  (defaults to tui)
 
 - **Zero modes, streaming only.** `send()` is the sole user-facing entry point. Plain text always goes to the Orchestrator (or steers it mid-turn); the CLI exposes only 5 explicit `/` commands (`/steer`, `/threads`, `/board`, `/abort`, `/quit`).
 - **Fresh clean contexts + swarm thread lifecycle.** Every `spawn_expert` opens a clean context window; completed workers stay `waiting` (zero token cost, resumable via `expert(action="message")`); `expert(action="kill")` closes a stuck thread for clean respawn.
-- **Safe parallelism.** Planning scouts and disjoint-`owned_files` implementation workers execute concurrently; overlapping `owned_files` are rejected up front. `prd_spec` is strictly single-agent (`parallel_allowed=False` + `asyncio.Lock`) across `prd` → spikes → `spec`.
+- **Safe parallelism.** Research scouts and disjoint-`owned_files` implementation workers execute concurrently; overlapping `owned_files` are rejected up front. `prd_spec` is strictly single-agent (`parallel_allowed=False` + `asyncio.Lock`) across `prd` → spikes → `spec`.
 - **Per-stage audit gate (deterministic first).** `audit_stage` runs at the end of every stage (`planning` → `prd` → `spec` → `implementation` → `qa`). Deterministic rules run first at 0 LLM tokens; only when they pass does the independent read-only `deep`-tier Auditor run and emit `PASS | WARN | BLOCK | FIX: ...`.
 - **Verbatim request propagation.** `RunEnvelope.user_prompt` is never rewritten; `save_artifact` and `spawn_expert` carry the exact user request into every stage.
 - **Single hashing site.** Only `experiments/hashing.py` derives `repro_key`, returning `None` unless inputs are explicit and multiple configurations vary.
