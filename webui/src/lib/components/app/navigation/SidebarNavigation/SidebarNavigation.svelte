@@ -62,7 +62,9 @@
 	const filteredRuns = $derived.by(() => {
 		const q = swarmStore.runSearchQuery.trim().toLowerCase();
 		if (!q) return swarmStore.runs;
-		return swarmStore.runs.filter((id) => id.toLowerCase().includes(q));
+		return swarmStore.runs.filter(
+			(id) => id.toLowerCase().includes(q) || swarmStore.runLabel(id).toLowerCase().includes(q)
+		);
 	});
 
 	$effect(() => {
@@ -836,9 +838,9 @@
 												if (page.route.id !== ROUTES.START) void goto(ROUTES.START);
 												if (isOnMobile) uiStore.isSidebarExpanded = false;
 											}}
-											title={id}
+											title={`${swarmStore.runLabel(id)} (${id})`}
 										>
-											<span class="truncate font-mono">{id}</span>
+											<span class="truncate">{swarmStore.runLabel(id)}</span>
 											<span
 												class={[
 													'shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] uppercase tracking-wide',

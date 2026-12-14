@@ -52,6 +52,7 @@ export class SwarmStore {
 	error = $state<string | null>(null);
 	runId = $state('');
 	runs = $state<string[]>([]);
+	runTitles = $state<Record<string, string>>({});
 	isArchived = $state(false);
 	pendingNewRun = $state(false);
 
@@ -240,6 +241,10 @@ export class SwarmStore {
 		);
 		if (duplicate) return;
 		this.rawEvents = [...this.rawEvents, ev];
+		if (ev.kind === 'turn/start' && this.runId && !this.runTitles[this.runId]) {
+			const msg = String(ev.data?.message || '').replace(/\s+/g, ' ').trim();
+			if (msg) this.runTitles = { ...this.runTitles, [this.runId]: msg.slice(0, 80) };
+		}
 		if (ev.kind === 'board/write') {
 			const d = ev.data || {};
 			const stage = String(d.stage || ev.phase || '');
@@ -292,6 +297,9 @@ export class SwarmStore {
 				: {};
 
 		if (Array.isArray(top.runs)) this.runs = [...top.runs];
+		if (top.run_titles && typeof top.run_titles === 'object') {
+			this.runTitles = { ...this.runTitles, ...(top.run_titles as Record<string, string>) };
+		}
 		if ('provider' in top) this.provider = String(top.provider || '');
 		if ('model' in top) this.model = String(top.model || '');
 		if (Array.isArray(top.roster)) this.roster = [...(top.roster as RosterEntry[])];
@@ -358,6 +366,10 @@ export class SwarmStore {
 			const state = await this.requestJson<Record<string, any>>('/api/state');
 			this.hydrateStatePayload(state);
 		});
+	}
+
+	runLabel(id: string): string {
+		return this.runTitles[id] || id;
 	}
 
 	rawFileUrl(path: string): string {

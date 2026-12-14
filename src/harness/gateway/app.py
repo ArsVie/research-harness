@@ -523,6 +523,36 @@ def create_app(
         run_dir = selected_run_dir()
         return RunInspector(run_dir).events() if run_dir else []
 
+    run_title_cache: dict[str, str] = {}
+
+    def _run_title(rid: str) -> str:
+        if rid in run_title_cache:
+            return run_title_cache[rid]
+        orch = live_orch_of(rid)
+        if orch and orch.ctx and orch.ctx.envelope.user_prompt:
+            title = " ".join(orch.ctx.envelope.user_prompt.split())[:80]
+            run_title_cache[rid] = title
+            return title
+        run_dir = on_disk(rid)
+        if run_dir:
+            ev_path = run_dir / "events.jsonl"
+            try:
+                with ev_path.open("r", encoding="utf-8", errors="replace") as f:
+                    for _ in range(25):
+                        line = f.readline()
+                        if not line:
+                            break
+                        ev = json.loads(line)
+                        if ev.get("kind") == "turn/start":
+                            msg = str((ev.get("data") or {}).get("message") or "").strip()
+                            if msg:
+                                title = " ".join(msg.split())[:80]
+                                run_title_cache[rid] = title
+                                return title
+            except Exception:
+                pass
+        return ""
+
     def state_dict() -> dict[str, Any]:
         run_id = active_ref["id"]
         orch = live_orch_of(run_id)
@@ -554,7 +584,8 @@ def create_app(
             "metrics": orch.get_metrics() if orch else inspector.metrics() if inspector else {},
             "auto_rerun": getattr(orch, "auto_rerun", False) if orch else False,
             "snapshots": list_snapshots(run_dir) if run_dir else [],
-            "runs": all_run_ids(),
+            "runs": (run_ids := all_run_ids()),
+            "run_titles": {rid: t for rid in run_ids if (t := _run_title(rid))},
             "is_archived": orch is None and run_dir is not None,
             "threads": _merge_threads(events, orch),
             "tasks": derive_tasks(events),

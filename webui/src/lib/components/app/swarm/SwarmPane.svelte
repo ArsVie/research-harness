@@ -105,8 +105,11 @@
 			<div class="flex items-start gap-2">
 				<div class="min-w-0 flex-1">
 					<div class="flex min-w-0 items-center gap-2">
-						<span class="truncate font-mono text-body-sm font-semibold text-foreground" title={swarmStore.runId}>
-							{swarmStore.runId || 'no run'}
+						<span
+							class="truncate text-body-sm font-semibold text-foreground"
+							title={swarmStore.runId ? `${swarmStore.projection.goal || swarmStore.runLabel(swarmStore.runId)} (${swarmStore.runId})` : ''}
+						>
+							{swarmStore.projection.goal || (swarmStore.runId ? swarmStore.runLabel(swarmStore.runId) : 'no run')}
 						</span>
 						<Badge variant={swarmStore.isArchived ? 'secondary' : 'success'} class="shrink-0">
 							{swarmStore.isArchived ? 'ARCHIVED' : 'LIVE'}
