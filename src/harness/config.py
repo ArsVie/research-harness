@@ -125,6 +125,7 @@ class Settings:
     memory_db: Path = Path("data/memory.db")
     memory_k: int = 5
     max_reruns: int = 2
+    max_qa_impl_cycles: int = 3
     max_steps: int = 80
     max_expert_tool_calls: int = 30
     smoke_timeout_s: float = 60.0

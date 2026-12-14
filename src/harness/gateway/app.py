@@ -43,7 +43,14 @@ UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 DIST_DIR = UI_DIR / "dist"
 
 _ROLE_KEYS = tuple(DEFAULT_ROLE_TIERS)
-_INT_CONFIG = ("max_reruns", "max_steps", "max_expert_tool_calls", "context_window", "max_tokens")
+_INT_CONFIG = (
+    "max_reruns",
+    "max_qa_impl_cycles",
+    "max_steps",
+    "max_expert_tool_calls",
+    "context_window",
+    "max_tokens",
+)
 _FLOAT_CONFIG = ("smoke_timeout_s", "spike_timeout_s", "web_timeout_s")
 _ARTIFACT_FILES = {
     "planning": "plan.md",
@@ -762,7 +769,7 @@ def create_app(
                     val = int(body[key])
                 except (TypeError, ValueError):
                     raise HTTPException(422, f"{key} must be an integer")
-                if val < (0 if key == "max_reruns" else 1):
+                if val < (0 if key in {"max_reruns", "max_qa_impl_cycles"} else 1):
                     raise HTTPException(422, f"{key} out of range")
                 updates[key] = val
 
@@ -1132,6 +1139,8 @@ def create_app(
         stage = str(pending.get("from") or "")
         if stage:
             orch._stage_failures.pop(stage, None)
+        if pending.get("qa_impl_limit"):
+            orch._qa_impl_extra += 1
         if note_text:
             prompt = (
                 f"User approved rerun{f' from stage {stage!r}' if stage else ''}. "

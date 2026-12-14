@@ -1201,3 +1201,44 @@ def test_board_write_normalizes_stage_prefix_and_expert_grace_write(tmp_path) ->
         assert custom["id"] == "t-plan"
     finally:
         ctx.events.close()
+
+
+def test_qa_impl_cycle_limit_counts_parallel_fixes_once_and_can_disable(tmp_path) -> None:
+    orch = StreamingOrchestrator(
+        Settings(
+            runs_dir=tmp_path / "runs",
+            memory_db=tmp_path / "memory.db",
+            enable_web_search=False,
+            max_qa_impl_cycles=1,
+        ),
+        session_factory=_factory(lambda *_: "ok"),
+    )
+    orch._new_run("Build sand sim")
+    try:
+        assert orch._check_qa_impl_cycle("implementation", None) is None
+        assert orch._qa_impl_cycles == 0
+        assert orch._check_qa_impl_cycle("qa", None) is None
+        assert orch._check_qa_impl_cycle("implementation", None) is None
+        assert orch._check_qa_impl_cycle("implementation", None) is None
+        assert orch._qa_impl_cycles == 1
+        assert orch._check_qa_impl_cycle("qa", None) is None
+        blocked = orch._check_qa_impl_cycle("implementation", None)
+        assert blocked is not None
+        assert blocked["ok"] is False
+        assert blocked["requires_user_approval"] is True
+        assert orch.pending_rerun and orch.pending_rerun["qa_impl_limit"] is True
+
+        orch._qa_impl_extra += 1
+        assert orch._check_qa_impl_cycle("implementation", None) is None
+        assert orch._qa_impl_cycles == 2
+
+        orch.settings = Settings(
+            runs_dir=tmp_path / "runs",
+            memory_db=tmp_path / "memory.db",
+            enable_web_search=False,
+            max_qa_impl_cycles=0,
+        )
+        assert orch._check_qa_impl_cycle("qa", None) is None
+        assert orch._check_qa_impl_cycle("implementation", None) is None
+    finally:
+        asyncio.run(orch.aclose())

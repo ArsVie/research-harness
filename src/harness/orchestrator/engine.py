@@ -92,6 +92,9 @@ class StreamingOrchestrator:
         self._failed_stages: set[str] = set()
         self._started_stages: set[str] = set()
         self._audited_stages: set[str] = set()
+        self._qa_impl_cycles: int = 0
+        self._qa_ran_since_impl: bool = False
+        self._qa_impl_extra: int = 0
         self._prior_memory = ""
         self._roots: tuple[Path, ...] = ()
         self._turn_count = 0
@@ -234,6 +237,9 @@ class StreamingOrchestrator:
         self._failed_stages = set()
         self._started_stages = set()
         self._audited_stages = set()
+        self._qa_impl_cycles = 0
+        self._qa_ran_since_impl = False
+        self._qa_impl_extra = 0
         self._turn_count = 0
         self._roots = tuple(Path(r) for r in (roots or ()))
         self.ctx = RunContext(
@@ -496,6 +502,50 @@ class StreamingOrchestrator:
         )
         return format_tool_output(res, budget=budget)
 
+    def _check_qa_impl_cycle(self, role: str, turn_id: str | None) -> dict[str, Any] | None:
+        if role == "qa":
+            self._qa_ran_since_impl = True
+            return None
+        if role != "implementation" or not self._qa_ran_since_impl:
+            return None
+        base_limit = int(getattr(self.settings, "max_qa_impl_cycles", 3))
+        if base_limit <= 0:
+            self._qa_impl_cycles += 1
+            self._qa_ran_since_impl = False
+            return None
+        effective = base_limit + self._qa_impl_extra
+        if self._qa_impl_cycles >= effective:
+            msg = (
+                f"QA <-> implementation cycle limit ({self._qa_impl_cycles}/{effective}) reached; "
+                "pause, snapshot, summarize remaining defects, and ask the user whether to continue or accept as-is."
+            )
+            self.pending_rerun = {
+                "from": "implementation",
+                "violations": [f"QA <-> implementation cycle limit ({self._qa_impl_cycles}/{effective}) reached"],
+                "fix_prompt": "Run one more implementation fix cycle to resolve the remaining QA defects.",
+                "stuck": False,
+                "exhausted": True,
+                "qa_impl_limit": True,
+                "attempts": self._qa_impl_cycles,
+            }
+            self.events.append(
+                "rerun/pending",
+                phase="implementation",
+                agent="orchestrator",
+                data=self.pending_rerun,
+                parent_id=turn_id,
+            )
+            return {
+                "ok": False,
+                "requires_user_approval": True,
+                "qa_impl_cycles": self._qa_impl_cycles,
+                "max_qa_impl_cycles": effective,
+                "error": msg,
+            }
+        self._qa_impl_cycles += 1
+        self._qa_ran_since_impl = False
+        return None
+
     async def _exec_tool(
         self,
         name: str,
@@ -507,6 +557,8 @@ class StreamingOrchestrator:
         try:
             if name == "spawn_expert":
                 role = str(args.get("role", ""))
+                if blocked := self._check_qa_impl_cycle(role, turn_id):
+                    return blocked
                 self._mark_stage_start(role, turn_id)
                 result = await self.team.spawn(
                     role,
@@ -532,6 +584,8 @@ class StreamingOrchestrator:
                 if action == "message":
                     target_name = str(args.get("name", ""))
                     if th := self.team.threads.get(target_name):
+                        if blocked := self._check_qa_impl_cycle(th.role, turn_id):
+                            return blocked
                         self._note_rerun(th.role, turn_id)
                     return await self.team.message(
                         target_name, str(args.get("message", "")), parent_id=turn_id

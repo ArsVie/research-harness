@@ -79,6 +79,8 @@
 	let llmAudit = $state(true);
 	let webSearch = $state(true);
 	let frictionAudit = $state(false);
+	let qaImplCapEnabled = $state(true);
+	let maxQaImplCycles = $state(3);
 	let roots = $state<string[]>([]);
 	let rootInput = $state('');
 	let gateway = $state(swarmStore.gatewayUrlValue);
@@ -154,6 +156,9 @@
 		llmAudit = Boolean(config.llm_audit);
 		webSearch = Boolean(config.enable_web_search);
 		frictionAudit = Boolean(config.enable_friction_audit);
+		const rawCycles = Number(config.max_qa_impl_cycles ?? 3);
+		qaImplCapEnabled = rawCycles > 0;
+		maxQaImplCycles = rawCycles > 0 ? rawCycles : 3;
 		roots = [...(config.roots ?? [])];
 		rootInput = '';
 		gateway = swarmStore.gatewayUrlValue;
@@ -226,6 +231,7 @@
 			llm_audit: llmAudit,
 			enable_web_search: webSearch,
 			enable_friction_audit: frictionAudit,
+			max_qa_impl_cycles: qaImplCapEnabled ? Math.max(1, Math.round(Number(maxQaImplCycles) || 3)) : 0,
 			roots
 		};
 		if (apiKey.trim()) payload.api_key = apiKey.trim();
@@ -442,6 +448,29 @@
 						<span>enable_friction_audit</span>
 						<Switch checked={frictionAudit} onCheckedChange={(value) => (frictionAudit = Boolean(value))} />
 					</label>
+					<div class="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-caption text-foreground sm:col-span-2">
+						<div class="flex flex-col">
+							<span>QA ↔ Implementation cycle limit</span>
+							<span class="text-caption text-muted-foreground">
+								{qaImplCapEnabled ? `Pause for approval after ${maxQaImplCycles} fix round(s)` : 'Unlimited (off)'}
+							</span>
+						</div>
+						<div class="flex items-center gap-2">
+							{#if qaImplCapEnabled}
+								<input
+									type="number"
+									min="1"
+									max="20"
+									class="h-control-sm w-16 rounded-md border border-border bg-background px-2 text-center font-mono text-caption text-foreground"
+									bind:value={maxQaImplCycles}
+								/>
+							{/if}
+							<Switch
+								checked={qaImplCapEnabled}
+								onCheckedChange={(value) => (qaImplCapEnabled = Boolean(value))}
+							/>
+						</div>
+					</div>
 				</div>
 
 				<label class="flex flex-col gap-1 text-caption text-muted-foreground">
