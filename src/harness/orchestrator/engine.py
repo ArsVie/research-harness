@@ -644,7 +644,9 @@ class StreamingOrchestrator:
             roots=[*ctx.envelope.roots, ctx.run_dir, ctx.workdir],
             extracts=ctx.envelope.extracts,
             evidence_block=ctx.evidence_block,
+            source_excerpts=ctx.source_excerpts,
             spike_summaries=ctx.spike_summaries,
+            recalled_memory=self._prior_memory,
             parent_id=turn_id,
         )
         await self.hooks.run("on_audit", {"ctx": ctx, "verdicts": [verdict]})

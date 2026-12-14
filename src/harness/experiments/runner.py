@@ -61,15 +61,27 @@ class ExperimentRunner:
 
     async def run_spike(self, spec: SpikeSpec) -> list[SpikeOutcome]:
         """Run every config of a spike, reusing cached verified outcomes by key."""
+        clean_id = re.sub(r"^(?:exp:)+", "", spec.id.strip(), flags=re.I) or "spike"
+        if clean_id != spec.id:
+            spec = SpikeSpec(
+                id=clean_id,
+                hypothesis=spec.hypothesis,
+                code=spec.code,
+                inputs=spec.inputs,
+                configs=spec.configs,
+                timeout_s=spec.timeout_s,
+            )
         spikes_dir = self.run_dir / "spikes"
         spikes_dir.mkdir(parents=True, exist_ok=True)
+        workdir = self.run_dir / "workdir"
+        workdir.mkdir(parents=True, exist_ok=True)
         safe_id = re.sub(r"[^\w.-]+", "_", spec.id)
         script = spikes_dir / f"{safe_id}.py"
         script.write_text(spec.code, encoding="utf-8")
 
         configs = spec.configs or [{}]
         outcomes = [
-            await self._one(spec, config, script, len(configs)) for config in configs
+            await self._one(spec, config, script, workdir, len(configs)) for config in configs
         ]
         summary = _condense(spec, outcomes)
         run_id = getattr(self.events, "run_id", self.run_dir.name)
@@ -102,7 +114,7 @@ class ExperimentRunner:
         return outcomes
 
     async def _one(
-        self, spec: SpikeSpec, config: dict[str, Any], script: Path, total_configs: int
+        self, spec: SpikeSpec, config: dict[str, Any], script: Path, workdir: Path, total_configs: int
     ) -> SpikeOutcome:
         key = repro_key(spec.inputs, config, total_configs=total_configs)
         if key and self.memory:
@@ -121,6 +133,7 @@ class ExperimentRunner:
         proc = await asyncio.create_subprocess_exec(
             sys.executable,
             str(script),
+            cwd=str(workdir),
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             env=env,

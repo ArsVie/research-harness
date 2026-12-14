@@ -371,3 +371,66 @@ def test_auditor_audit_stage_deterministic_short_circuits_and_llm_fix_prompt(
         assert verdict.fix_prompt == ""
     finally:
         events.close()
+
+
+def test_auditor_includes_cited_source_excerpts_and_recalled_memory(tmp_path) -> None:
+    run_dir = tmp_path / "run"
+    workdir = run_dir / "workdir"
+    workdir.mkdir(parents=True)
+    events = EventLog("run-evidence", run_dir)
+    sessions: list[FakeSession] = []
+
+    def factory(settings, *, role="", **_kwargs):
+        session = FakeSession(lambda *_: "PASS", role=role)
+        sessions.append(session)
+        return session
+
+    auditor = Auditor(factory, Settings(enable_web_search=False), events)
+    try:
+        cited = "https://example.com/sand-physics"
+        verdict = asyncio.run(
+            auditor.audit_stage(
+                "planning",
+                user_prompt="Build sand sim",
+                artifacts={
+                    "planning": f"Build sand sim\nPIVOTAL: bottom-up sweep -> {cited}\nPIVOTAL: cached probe -> mem:7"
+                },
+                workdir=workdir,
+                evidence_block="x" * 30000,
+                source_excerpts={cited: f"## Fetched source: Sand <{cited}>\nBOTTOM_UP_SWEEP_PROOF"},
+                recalled_memory="- `mem:7` env probe — Node v22 confirmed",
+            )
+        )
+        assert verdict.ok is True
+        prompt = sessions[0].prompts[0]
+        assert "BOTTOM_UP_SWEEP_PROOF" in prompt
+        assert "## Recalled memories" in prompt
+        assert "mem:7" in prompt
+    finally:
+        events.close()
+
+
+def test_experiment_runner_strips_exp_prefix_and_uses_workdir_cwd(tmp_path) -> None:
+    from pathlib import Path
+
+    from harness.experiments.runner import ExperimentRunner, SpikeSpec
+
+    run_dir = tmp_path / "run"
+    events = EventLog("run-spike-cwd", run_dir)
+    runner = ExperimentRunner(run_dir, events)
+    try:
+        outcomes = asyncio.run(
+            runner.run_spike(
+                SpikeSpec(
+                    id="exp:env-probe",
+                    hypothesis="Runs inside workdir with normalized id",
+                    code="import os; print(os.getcwd())\n",
+                )
+            )
+        )
+        assert len(outcomes) == 1
+        assert outcomes[0].spike_id == "env-probe"
+        assert outcomes[0].exit_code == 0
+        assert Path(outcomes[0].stdout.strip()).resolve() == (run_dir / "workdir").resolve()
+    finally:
+        events.close()

@@ -62,6 +62,7 @@ class RunContext:
     known_sources: set[str] = field(default_factory=set)
     spike_summaries: list[str] = field(default_factory=list)
     evidence_block: str = ""
+    source_excerpts: dict[str, str] = field(default_factory=dict)
     phase_event_id: str | None = None
 
 

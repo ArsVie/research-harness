@@ -16,11 +16,37 @@ _FINDING_TIER = re.compile(
 )
 _STAGE_BLOCK = re.compile(r"^\s*BLOCK\s*\|\s*([^|]+?)(?:\s*\|\s*FIX:\s*(.+))?$", re.I)
 _STAGE_WARN = re.compile(r"^\s*WARN\s*\|\s*(.+)$", re.I)
-_STAGE_SYSTEM = """You are an independent stage auditor. Judge the supplied stage artifact against the verbatim user request, evidence excerpts, and spike outputs.
+_STAGE_SYSTEM = """You are an independent stage auditor. Judge the supplied stage artifact against the verbatim user request, evidence excerpts, spike outputs, and recalled memories.
 Reply PASS if it holds; otherwise output one line per finding:
 BLOCK | <concrete defect> | FIX: <exact actionable fix instruction for the producer>
 WARN | <minor caveat>
-Use BLOCK for (a) PIVOTAL claims unsupported by or contradicting their cited source/spike excerpt, or (b) concrete verbatim user requirements missing or broken."""
+Use BLOCK for (a) PIVOTAL claims unsupported by or contradicting their cited source/spike/memory excerpt, or (b) concrete verbatim user requirements missing or broken."""
+_CITED_URL = re.compile(r"https?://[^\s)\]\"'>|`]+")
+
+
+def _select_evidence(
+    artifact: str,
+    evidence_block: str,
+    source_excerpts: dict[str, str] | None,
+    *,
+    max_chars: int = 24000,
+) -> str:
+    chosen: list[str] = []
+    used: set[str] = set()
+    total = 0
+    if source_excerpts:
+        by_norm = {u.rstrip("/"): ex for u, ex in source_excerpts.items()}
+        for raw in _CITED_URL.findall(artifact):
+            url = raw.rstrip(".,;:")
+            ex = source_excerpts.get(url) or by_norm.get(url.rstrip("/"))
+            if ex and ex not in used and total + len(ex) <= max_chars:
+                chosen.append(ex)
+                used.add(ex)
+                total += len(ex)
+    remaining = max_chars - total
+    if evidence_block and remaining > 200:
+        chosen.append(evidence_block[:remaining])
+    return "\n\n".join(chosen).strip()
 
 
 @dataclass
@@ -60,7 +86,9 @@ class Auditor:
         roots: list[Path] | None = None,
         extracts: dict[str, str] | None = None,
         evidence_block: str = "",
+        source_excerpts: dict[str, str] | None = None,
         spike_summaries: list[str] | None = None,
+        recalled_memory: str = "",
         parent_id: str | None = None,
     ) -> AuditVerdict:
         violations, warnings = check_stage_deterministic(
@@ -103,7 +131,14 @@ class Auditor:
         fixes: list[str] = []
         if self.session_factory and getattr(self.settings, "llm_audit", True):
             notes = await self._llm_stage_audit(
-                stage, user_prompt, artifacts, workdir, evidence_block, spike_summaries
+                stage,
+                user_prompt,
+                artifacts,
+                workdir,
+                evidence_block,
+                source_excerpts,
+                spike_summaries,
+                recalled_memory,
             )
             for line in notes.splitlines():
                 if match := _STAGE_BLOCK.match(line):
@@ -167,7 +202,9 @@ class Auditor:
         artifacts: dict[str, str],
         workdir: Path,
         evidence_block: str = "",
+        source_excerpts: dict[str, str] | None = None,
         spike_summaries: list[str] | None = None,
+        recalled_memory: str = "",
     ) -> str:
         keys = (
             ("prd", "prd_spec")
@@ -198,8 +235,11 @@ class Auditor:
                 else []
             )
             parts.append("## Workdir files\n" + ("\n".join(files) or "(none)"))
-        parts.append(f"## Web evidence excerpts\n{evidence_block[:6000] or '(none)'}")
+        selected_evidence = _select_evidence(trimmed, evidence_block, source_excerpts)
+        parts.append(f"## Web evidence excerpts\n{selected_evidence or '(none)'}")
         parts.append("## Spike summaries\n" + ("\n".join(spike_summaries) if spike_summaries else "(none)"))
+        if recalled_memory.strip():
+            parts.append(f"## Recalled memories\n{recalled_memory.strip()[:6000]}")
         parts.append("Judge only this stage. Reply PASS, or BLOCK/WARN lines as instructed.")
         prompt = "\n".join(parts)
         _, model = resolve_role_model(self.settings, "auditor")

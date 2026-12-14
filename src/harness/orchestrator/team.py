@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -153,10 +154,14 @@ class TeamManager:
                     )
                     final_url = str(result.get("url") or url)
                     self.ctx.known_sources.add(final_url)
-                    self.ctx.evidence_block += (
-                        f"\n\n## Fetched source: {result.get('title', '')} <{final_url}>\n"
-                        f"{str(result.get('text', ''))[:2000]}"
+                    self.ctx.known_sources.add(url)
+                    excerpt = (
+                        f"## Fetched source: {result.get('title', '')} <{final_url}>\n"
+                        f"{str(result.get('text', ''))[:3000]}"
                     )
+                    self.ctx.source_excerpts[final_url] = excerpt
+                    self.ctx.source_excerpts[url] = excerpt
+                    self.ctx.evidence_block += f"\n\n{excerpt}"
                     return result
                 query = str(args.get("query") or "").strip()
                 hits = await web_search(
@@ -165,8 +170,12 @@ class TeamManager:
                     timeout=self.ctx.settings.web_timeout_s,
                 )
                 for hit in hits:
-                    if hit.get("url"):
-                        self.ctx.known_sources.add(str(hit["url"]))
+                    if hit_url := str(hit.get("url") or "").strip():
+                        self.ctx.known_sources.add(hit_url)
+                        self.ctx.source_excerpts.setdefault(
+                            hit_url,
+                            f"## Search hit: {hit.get('title', '')} <{hit_url}>\n{str(hit.get('snippet', ''))[:500]}",
+                        )
                 summary = "\n".join(
                     f"- {hit.get('title', '')} <{hit.get('url', '')}> {hit.get('snippet', '')[:300]}"
                     for hit in hits
@@ -174,8 +183,13 @@ class TeamManager:
                 self.ctx.evidence_block += f"\n\n## Web search: {query}\n{summary}"
                 return hits
             if tool == "run_spike":
+                raw_id = str(args.get("id") or f"spike-{len(self.ctx.spike_summaries) + 1}").strip()
+                spike_id = (
+                    re.sub(r"^(?:exp:)+", "", raw_id, flags=re.I)
+                    or f"spike-{len(self.ctx.spike_summaries) + 1}"
+                )
                 spec = SpikeSpec(
-                    id=str(args.get("id") or f"spike-{len(self.ctx.spike_summaries) + 1}"),
+                    id=spike_id,
                     hypothesis=str(args.get("hypothesis", "")),
                     code=str(args.get("code", "")),
                     inputs=dict(args.get("inputs") or {}),
