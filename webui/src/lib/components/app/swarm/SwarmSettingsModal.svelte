@@ -23,9 +23,37 @@
 		tier_models_raw?: string;
 	};
 
-	const PROVIDERS = ['pi', 'openai', 'local', 'ollama', 'custom'] as const;
-	const KNOWN_PROVIDERS = ['pi', 'openai', 'local', 'ollama'];
-	const ROLES = ['orchestrator', 'auditor', 'prd_spec', 'implementation', 'qa', 'experiment', 'planning'];
+	const PROVIDERS = [
+		'command-code',
+		'openai',
+		'anthropic',
+		'openrouter',
+		'deepseek',
+		'google',
+		'local',
+		'ollama',
+		'custom'
+	] as const;
+	const KNOWN_PROVIDERS = [
+		'command-code',
+		'openai',
+		'anthropic',
+		'openrouter',
+		'deepseek',
+		'google',
+		'local',
+		'ollama'
+	];
+	const ROLES = [
+		'orchestrator',
+		'auditor',
+		'prd_spec',
+		'implementation',
+		'qa',
+		'experiment',
+		'planning',
+		'friction'
+	];
 	const TIERS = ['fast', 'balanced', 'deep'];
 	const EFFORTS = ['', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
 
@@ -35,7 +63,7 @@
 	let saving = $state(false);
 	let saveNote = $state('');
 
-	let providerChoice = $state('pi');
+	let providerChoice = $state('command-code');
 	let customProvider = $state('');
 	let baseUrl = $state('');
 	let apiKey = $state('');
@@ -89,10 +117,16 @@
 	}
 
 	function modelOf(config: FullConfig, provider: string): string {
-		if (provider === 'pi') return config.model || '';
+		if (provider === 'command-code') return config.model || '';
 		if (provider === 'local') return config.local_model || '';
 		if (provider === 'ollama') return config.ollama_model || '';
-		return config.openai_model || config.model || '';
+		return config.openai_model || '';
+	}
+
+	function baseUrlPlaceholder(provider: string): string {
+		if (provider === 'local') return 'http://127.0.0.1:8080/v1';
+		if (provider === 'ollama') return 'http://127.0.0.1:11434';
+		return 'Optional custom /v1 endpoint';
 	}
 
 	function hydrate(config: FullConfig): void {
@@ -238,7 +272,7 @@
 					{:else}
 						<label class="flex flex-col gap-1 text-caption text-muted-foreground">
 							Base URL
-							<Input bind:value={baseUrl} placeholder="http://127.0.0.1:8080/v1" />
+							<Input bind:value={baseUrl} placeholder={baseUrlPlaceholder(providerChoice)} />
 						</label>
 					{/if}
 
@@ -251,7 +285,7 @@
 
 					<label class="flex flex-col gap-1 text-caption text-muted-foreground">
 						Model
-						<Input bind:value={model} placeholder={providerChoice === 'pi' ? 'provider/model:effort' : 'model id'} />
+						<Input bind:value={model} placeholder="model id (e.g. gpt-4.1, claude-sonnet-4)" />
 					</label>
 
 					<label class="flex flex-col gap-1 text-caption text-muted-foreground">

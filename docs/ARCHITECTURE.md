@@ -86,7 +86,7 @@ Sanitizes `stage` and `section` to `[a-z0-9_-]` so path traversal is impossible 
 - `TIERS = ("fast", "balanced", "deep")`
 - `TIER_MAP` in `config.py` + `resolve_model(settings: Settings, tier: str) -> str` + `escalate_tier(tier: str) -> str` (`fast -> balanced -> deep`).
 - Configurable provider, endpoint, API key, model ID, and thinking effort (`ModelSpec` / `resolve_model_spec` in `config.py`):
-  - Any OpenAI-compatible provider works (`--provider openai` or any custom name like `openrouter`, `deepseek`, `vllm`) with `--base-url` (`HARNESS_OPENAI_BASE_URL` / `OPENAI_BASE_URL`), `--api-key-env` (`HARNESS_OPENAI_API_KEY` / `OPENAI_API_KEY`), `--model`, and `--effort` (`HARNESS_THINKING_EFFORT` / `--tier-effort` / inline `@effort`).
+  - Any provider works (`command-code`, `openai`, `anthropic`, `openrouter`, `deepseek`, `google`, `local`, `ollama`, or any custom OpenAI-compatible name) with `--base-url` (`HARNESS_OPENAI_BASE_URL` / `OPENAI_BASE_URL`), `--api-key-env` (`HARNESS_OPENAI_API_KEY` / `OPENAI_API_KEY`), `--model`, and `--effort` (`HARNESS_THINKING_EFFORT` / `--tier-effort` / inline `@effort`).
   - Per-tier overrides support mixed providers via `provider::model@effort` (e.g., `--tier-model fast=local::Qwen3.6-35B-A3B --tier-model deep=openrouter::anthropic/claude-sonnet-4@high`).
 - Configurable tier→model overrides: `HARNESS_TIER_FAST`, `HARNESS_TIER_BALANCED`, `HARNESS_TIER_DEEP`, `HARNESS_TIER_MODELS` (`fast=...,balanced=...,deep=...` or JSON), or CLI `--tier-model TIER=MODEL`.
 - Configurable role→tier overrides: `DEFAULT_ROLE_TIERS` in `config.py`, overridable via `Settings.role_tiers`, `HARNESS_ROLE_TIERS` (`role=tier,...` or JSON), or CLI `--role-tier ROLE=TIER`.

@@ -698,7 +698,7 @@ def create_app(
                     raw = body.get("openai_model")
             if raw is not None:
                 raw = str(raw)
-                if provider == "pi":
+                if provider == "command-code":
                     _, clean, effort = split_model_spec(raw)
                     clean = clean or raw
                     updates["fast_model"] = clean

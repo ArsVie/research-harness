@@ -271,7 +271,7 @@ def test_team_guards_single_prd_spec_and_disjoint_owned_files(tmp_path) -> None:
 
 
 def test_tiers_message_expert_vs_kill_respawn_escalation(tmp_path, monkeypatch) -> None:
-    base = Settings(provider="pi")
+    base = Settings(provider="command-code")
     assert resolve_role_tier(base, "orchestrator") == "deep"
     assert resolve_role_tier(base, "auditor") == "deep"
     assert resolve_role_tier(base, "prd_spec") == "deep"
@@ -282,16 +282,16 @@ def test_tiers_message_expert_vs_kill_respawn_escalation(tmp_path, monkeypatch) 
     assert resolve_role_tier(base, "experiment") == "balanced"
     assert resolve_role_tier(base, "planning") == "fast"
     assert DEFAULT_ROLE_TIERS["experiment"] == "balanced"
-    assert all("flash-fast" not in m for m in DEFAULT_PROVIDER_TIERS["pi"].values())
+    assert all("flash-fast" not in m for m in DEFAULT_PROVIDER_TIERS["command-code"].values())
 
     assert escalate_tier("fast") == "balanced"
     assert escalate_tier("balanced") == "deep"
     assert escalate_tier("deep") == "deep"
     assert resolve_model(base, "fast") != resolve_model(base, "deep")
-    assert resolve_model(Settings(provider="pi", tier_deep="custom/deep:high"), "deep") == "custom/deep:high"
+    assert resolve_model(Settings(provider="command-code", tier_deep="custom/deep:high"), "deep") == "custom/deep@high"
 
     custom = Settings(
-        provider="pi",
+        provider="command-code",
         role_tiers="planning=balanced,orchestrator=balanced",
         tier_models="fast=custom/f,balanced=custom/b,deep=custom/d",
     )
@@ -329,7 +329,7 @@ def test_tiers_message_expert_vs_kill_respawn_escalation(tmp_path, monkeypatch) 
         return "PASS"
 
     settings = Settings(
-        provider="pi",
+        provider="command-code",
         runs_dir=tmp_path / "runs",
         memory_db=tmp_path / "memory.db",
         enable_web_search=False,
@@ -934,9 +934,9 @@ def test_unified_pi_runtime_handles_all_providers_endpoints_and_efforts(monkeypa
     assert isinstance(aud_sess, PiRPCSession)
     asyncio.run(aud_sess.aclose())
 
-    pi_eff = resolve_model_spec(Settings(provider="pi", thinking_effort="low"), role="auditor")
-    assert pi_eff.pi_target == "command-code/deepseek/deepseek-v4.1-flash:low"
-    assert pi_eff.needs_custom_provider is False
+    cc_eff = resolve_model_spec(Settings(provider="command-code", thinking_effort="low"), role="auditor")
+    assert cc_eff.pi_target == "command-code/deepseek/deepseek-v4.1-flash:low"
+    assert cc_eff.needs_custom_provider is False
 
 
 def test_warmup_turn_updates_verbatim_prompt_and_clean_system_prompt(tmp_path) -> None:

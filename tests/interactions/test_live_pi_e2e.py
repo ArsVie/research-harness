@@ -37,8 +37,8 @@ def test_live_pi_rpc_streaming_and_web_search(tmp_path: Path) -> None:
         assert len(hits) >= 1 and hits[0]["url"].startswith("https://")
 
         settings = Settings(
-            provider="pi",
-            model="command-code/deepseek/deepseek-v4.1-flash:low",
+            provider="command-code",
+            model="deepseek/deepseek-v4.1-flash:low",
             runs_dir=tmp_path / "runs",
             memory_db=tmp_path / "memory.db",
         )
@@ -62,13 +62,13 @@ def test_live_pi_rpc_streaming_and_web_search(tmp_path: Path) -> None:
 def test_live_full_pipeline_physics_engine_qa_and_change(tmp_path: Path) -> None:
     async def run() -> None:
         settings = Settings(
-            provider="pi",
-            model="command-code/deepseek/deepseek-v4.1-flash:medium",
-            fast_model="command-code/deepseek/deepseek-v4.1-flash:low",
-            auditor_model="command-code/deepseek/deepseek-v4.1-flash:high",
-            tier_fast="command-code/deepseek/deepseek-v4.1-flash:low",
-            tier_balanced="command-code/deepseek/deepseek-v4.1-flash:low",
-            tier_deep="command-code/deepseek/deepseek-v4.1-flash:medium",
+            provider="command-code",
+            model="deepseek/deepseek-v4.1-flash:medium",
+            fast_model="deepseek/deepseek-v4.1-flash:low",
+            auditor_model="deepseek/deepseek-v4.1-flash:high",
+            tier_fast="deepseek/deepseek-v4.1-flash:low",
+            tier_balanced="deepseek/deepseek-v4.1-flash:low",
+            tier_deep="deepseek/deepseek-v4.1-flash:medium",
             runs_dir=tmp_path / "runs",
             memory_db=tmp_path / "memory.db",
             auto_rerun=True,

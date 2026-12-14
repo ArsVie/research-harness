@@ -36,10 +36,10 @@ DEFAULT_ROLE_TIERS: dict[str, str] = {
 _ROLE_ALIASES: dict[str, str] = {"prd": "prd_spec", "spec": "prd_spec"}
 
 DEFAULT_PROVIDER_TIERS: dict[str, dict[str, str]] = {
-    "pi": {
-        "fast": "command-code/deepseek/deepseek-v4.1-flash:low",
-        "balanced": "command-code/deepseek/deepseek-v4.1-flash:medium",
-        "deep": "command-code/deepseek/deepseek-v4.1-flash:high",
+    "command-code": {
+        "fast": "deepseek/deepseek-v4.1-flash:low",
+        "balanced": "deepseek/deepseek-v4.1-flash:medium",
+        "deep": "deepseek/deepseek-v4.1-flash:high",
     },
     "local": {
         "fast": "Qwen3.6-35B-A3B",
@@ -56,7 +56,6 @@ TIER_MAP = DEFAULT_PROVIDER_TIERS
 
 
 BUILTIN_PI_PROVIDERS: frozenset[str] = frozenset({
-    "pi",
     "command-code",
     "anthropic",
     "openai",
@@ -94,8 +93,6 @@ class ModelSpec:
 
     @property
     def pi_target(self) -> str:
-        if self.provider == "pi":
-            return self.pi_model
         base = self.model if self.model.startswith(f"{self.provider}/") else f"{self.provider}/{self.model}"
         if self.effort and self.effort != "none":
             return f"{base}:{self.effort}"
@@ -103,17 +100,19 @@ class ModelSpec:
 
     @property
     def needs_custom_provider(self) -> bool:
-        return self.provider not in {"pi", "fake"} and (
-            self.provider in {"local", "ollama"} or bool(self.base_url)
+        return self.provider != "fake" and (
+            self.provider in {"local", "ollama"}
+            or bool(self.base_url)
+            or self.provider not in BUILTIN_PI_PROVIDERS
         )
 
 
 @dataclass(frozen=True)
 class Settings:
-    provider: str = "pi"
-    model: str = "command-code/deepseek/deepseek-v4.1-flash:medium"
-    fast_model: str = "command-code/deepseek/deepseek-v4.1-flash:low"
-    auditor_model: str = "command-code/deepseek/deepseek-v4.1-flash:high"
+    provider: str = "command-code"
+    model: str = "deepseek/deepseek-v4.1-flash:medium"
+    fast_model: str = "deepseek/deepseek-v4.1-flash:low"
+    auditor_model: str = "deepseek/deepseek-v4.1-flash:high"
     openai_base_url: str = ""
     openai_api_key: str = ""
     openai_model: str = ""
@@ -221,12 +220,12 @@ def _raw_tier_model(settings: Settings, tier: str) -> str:
         return override
     if override := _parse_kv_map(settings.tier_models).get(tier, ""):
         return override
-    provider = (settings.provider or "pi").strip().lower()
+    provider = (settings.provider or "command-code").strip().lower()
     if provider == "local":
         return settings.local_model
     if provider == "ollama":
         return settings.ollama_model
-    if provider == "pi":
+    if provider == "command-code":
         if tier == "fast":
             return settings.fast_model
         if tier == "balanced":
@@ -246,7 +245,7 @@ def _endpoint_for(settings: Settings, provider: str) -> tuple[str, str]:
     if provider == "ollama":
         base = settings.ollama_url.rstrip("/")
         return (base if base.endswith("/v1") else f"{base}/v1"), ""
-    if provider in {"pi", "command-code", "fake"}:
+    if provider in {"command-code", "fake"}:
         return "", ""
     explicit_url = settings.openai_base_url or (
         settings.local_url if settings.local_url != Settings.local_url else ""
@@ -274,7 +273,7 @@ def resolve_model_spec(
     )
     raw = model if model else _raw_tier_model(settings, chosen_tier)
     inline_provider, clean_model, inline_effort = split_model_spec(raw)
-    provider = (inline_provider or settings.provider or "pi").strip().lower()
+    provider = (inline_provider or settings.provider or "command-code").strip().lower()
 
     tier_eff = _parse_kv_map(settings.tier_efforts).get(chosen_tier, "").lower()
     global_eff = (settings.thinking_effort or "").strip().lower()
@@ -290,7 +289,7 @@ def resolve_model_spec(
         if cand in THINKING_EFFORTS:
             resolved_effort = cand
             break
-    if not resolved_effort and provider == "pi" and not has_explicit_model:
+    if not resolved_effort and provider == "command-code" and not has_explicit_model:
         resolved_effort = DEFAULT_TIER_EFFORTS.get(chosen_tier, "")
 
     if not clean_model:
@@ -309,9 +308,8 @@ def resolve_model_spec(
 def resolve_model(settings: Settings, tier: str = "balanced") -> str:
     """Map an intelligence tier to the provider's configured model identifier string."""
     spec = resolve_model_spec(settings, tier=tier)
-    if spec.provider == "pi":
-        return spec.pi_model
-    prefix = f"{spec.provider}::" if spec.provider != (settings.provider or "pi").strip().lower() else ""
+    default_provider = (settings.provider or "command-code").strip().lower()
+    prefix = f"{spec.provider}::" if spec.provider != default_provider else ""
     if spec.effort:
         return f"{prefix}{spec.model}@{spec.effort}"
     return f"{prefix}{spec.model}"

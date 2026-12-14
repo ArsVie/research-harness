@@ -15,7 +15,7 @@ from .observability.inspector import RunInspector
 
 def _settings(ns: argparse.Namespace) -> Settings:
     settings = Settings.from_env()
-    provider = (getattr(ns, "provider", None) or settings.provider or "pi").strip().lower()
+    provider = (getattr(ns, "provider", None) or settings.provider or "command-code").strip().lower()
     settings = replace(settings, provider=provider)
     if base_url := getattr(ns, "base_url", None):
         if provider == "local":
@@ -37,7 +37,7 @@ def _settings(ns: argparse.Namespace) -> Settings:
             settings = replace(settings, local_model=model)
         elif provider == "ollama":
             settings = replace(settings, ollama_model=model)
-        elif provider == "pi":
+        elif provider == "command-code":
             _, base, inline_eff = split_model_spec(model)
             eff = settings.thinking_effort or inline_eff
             if eff:
@@ -77,7 +77,7 @@ def _add_model_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--provider",
         default=None,
-        help="provider: pi | openai | local | ollama | or any custom OpenAI-compatible name",
+        help="provider: command-code | openai | anthropic | openrouter | deepseek | local | ollama | or any custom OpenAI-compatible name",
     )
     p.add_argument("--model", help="model ID (optional @effort or :effort suffix)")
     p.add_argument("--base-url", help="custom OpenAI-compatible (or Ollama) base URL")

@@ -251,7 +251,7 @@ export class SwarmStore {
 		if ('provider' in cfg && cfg.provider) this.provider = String(cfg.provider);
 		if (cfg.provider === 'local' && cfg.local_model) this.model = String(cfg.local_model);
 		else if (cfg.provider === 'ollama' && cfg.ollama_model) this.model = String(cfg.ollama_model);
-		else if (cfg.provider === 'pi' && cfg.model) this.model = String(cfg.model);
+		else if (cfg.provider === 'command-code' && cfg.model) this.model = String(cfg.model);
 		else if (cfg.openai_model || cfg.model) this.model = String(cfg.openai_model || cfg.model);
 		if ('auto_rerun' in cfg) this.autoRerun = Boolean(cfg.auto_rerun);
 	}

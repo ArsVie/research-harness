@@ -64,10 +64,10 @@ uv run python main.py --provider local --base-url http://127.0.0.1:8080/v1 --mod
 uv run python main.py --provider ollama --model qwen3:8b
 ```
 
-### Run with a Pi-configured provider
+### Run with any Pi-configured provider (Anthropic, Command Code, etc.)
 
 ```bash
-uv run python main.py --provider pi --model anthropic/claude-sonnet-4:medium
+uv run python main.py --provider anthropic --model claude-sonnet-4 --effort medium
 ```
 
 ## CLI Usage
@@ -139,7 +139,7 @@ Key environment variables (all optional, with defaults in [src/harness/config.py
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `HARNESS_PROVIDER` | `pi` | Active provider (`pi`, `openai`, `local`, `ollama`, or any OpenAI-compatible name) |
+| `HARNESS_PROVIDER` | `command-code` | Active provider (`command-code`, `openai`, `anthropic`, `openrouter`, `deepseek`, `google`, `local`, `ollama`, or any OpenAI-compatible name) |
 | `HARNESS_OPENAI_BASE_URL` / `OPENAI_BASE_URL` | — | Custom OpenAI-compatible endpoint URL |
 | `HARNESS_OPENAI_API_KEY` / `OPENAI_API_KEY` | — | API key for OpenAI-compatible endpoints |
 | `HARNESS_MODEL` / `HARNESS_OPENAI_MODEL` | — | Default model ID (`[provider::]model[@effort]`) |

@@ -231,7 +231,7 @@ class PiRPCSession:
                 "contextWindow": self.settings.context_window,
                 "maxTokens": self.settings.max_tokens,
             })
-        elif self.spec.api_key and self.spec.provider not in {"pi", "command-code"}:
+        elif self.spec.api_key and self.spec.provider != "command-code":
             env[f"{self.spec.provider.upper().replace('-', '_')}_API_KEY"] = self.spec.api_key
         return args, env
 
