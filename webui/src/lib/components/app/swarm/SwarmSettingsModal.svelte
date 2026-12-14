@@ -54,6 +54,7 @@
 		'research',
 		'friction'
 	];
+	const BUDGET_ROLES = ['orchestrator', 'research', 'prd_spec', 'experiment', 'implementation', 'qa'];
 	const TIERS = ['fast', 'balanced', 'deep'];
 	const EFFORTS = ['', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
 
@@ -81,6 +82,8 @@
 	let frictionAudit = $state(false);
 	let qaImplCapEnabled = $state(true);
 	let maxQaImplCycles = $state(3);
+	let maxReruns = $state(2);
+	let roleToolBudgets = $state<Record<string, string>>({});
 	let roots = $state<string[]>([]);
 	let rootInput = $state('');
 	let gateway = $state(swarmStore.gatewayUrlValue);
@@ -159,6 +162,8 @@
 		const rawCycles = Number(config.max_qa_impl_cycles ?? 3);
 		qaImplCapEnabled = rawCycles > 0;
 		maxQaImplCycles = rawCycles > 0 ? rawCycles : 3;
+		maxReruns = Number(config.max_reruns ?? 2);
+		roleToolBudgets = parseKv(config.role_tool_budgets_raw);
 		roots = [...(config.roots ?? [])];
 		rootInput = '';
 		gateway = swarmStore.gatewayUrlValue;
@@ -231,7 +236,13 @@
 			llm_audit: llmAudit,
 			enable_web_search: webSearch,
 			enable_friction_audit: frictionAudit,
+			max_reruns: Math.max(0, Math.round(Number(maxReruns) || 0)),
 			max_qa_impl_cycles: qaImplCapEnabled ? Math.max(1, Math.round(Number(maxQaImplCycles) || 3)) : 0,
+			role_tool_budgets: Object.fromEntries(
+				Object.entries(roleToolBudgets)
+					.map(([k, v]) => [k, String(v ?? '').trim()])
+					.filter(([, v]) => v !== '')
+			),
 			roots
 		};
 		if (apiKey.trim()) payload.api_key = apiKey.trim();
@@ -471,6 +482,41 @@
 							/>
 						</div>
 					</div>
+					<div class="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-caption text-foreground sm:col-span-2">
+						<div class="flex flex-col">
+							<span>Max stage audit reruns</span>
+							<span class="text-caption text-muted-foreground">0 = pause on first audit failure</span>
+						</div>
+						<input
+							type="number"
+							min="0"
+							max="10"
+							class="h-control-sm w-16 rounded-md border border-border bg-background px-2 text-center font-mono text-caption text-foreground"
+							bind:value={maxReruns}
+						/>
+					</div>
+				</div>
+
+				<p class="mt-1 text-caption text-muted-foreground">
+					Max tool calls per role (blank uses default: 80 orchestrator, 30 experts)
+				</p>
+				<div class="grid gap-1.5 sm:grid-cols-3">
+					{#each BUDGET_ROLES as role (role)}
+						<label class="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1 text-caption text-foreground">
+							<span class="font-mono">{role}</span>
+							<input
+								type="number"
+								min="1"
+								max="500"
+								placeholder={String(cfg?.role_tool_budgets?.[role] ?? (role === 'orchestrator' ? 80 : 30))}
+								class="h-control-sm w-16 rounded-md border border-border bg-background px-2 text-center font-mono text-caption text-foreground"
+								value={roleToolBudgets[role] ?? ''}
+								oninput={(event) => {
+									roleToolBudgets = { ...roleToolBudgets, [role]: event.currentTarget.value };
+								}}
+							/>
+						</label>
+					{/each}
 				</div>
 
 				<label class="flex flex-col gap-1 text-caption text-muted-foreground">

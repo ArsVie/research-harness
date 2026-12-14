@@ -161,7 +161,12 @@ export interface SwarmConfig {
 	llm_audit: boolean;
 	enable_web_search: boolean;
 	enable_friction_audit: boolean;
+	max_reruns?: number;
 	max_qa_impl_cycles?: number;
+	max_steps?: number;
+	max_expert_tool_calls?: number;
+	role_tool_budgets?: Record<string, number>;
+	role_tool_budgets_raw?: string;
 	roots: string[];
 }
 

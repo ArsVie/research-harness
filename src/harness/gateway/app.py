@@ -27,6 +27,7 @@ from ..config import (
     resolve_model,
     resolve_model_spec,
     resolve_role_tier,
+    resolve_role_tool_budget,
     split_model_spec,
 )
 from ..memory.store import MemoryStore
@@ -349,6 +350,11 @@ def create_app(
             "has_api_key": bool(s.openai_api_key or s.local_api_key),
             "role_tiers": {role: resolve_role_tier(s, role) for role in _ROLE_KEYS},
             "role_tiers_raw": s.role_tiers,
+            "role_tool_budgets": {
+                role: resolve_role_tool_budget(s, role)
+                for role in ("orchestrator", "research", "prd_spec", "experiment", "implementation", "qa")
+            },
+            "role_tool_budgets_raw": s.role_tool_budgets,
             "tier_models": {tier: resolve_model(s, tier) for tier in TIERS},
             "tier_fast": s.tier_fast,
             "tier_balanced": s.tier_balanced,
@@ -734,6 +740,24 @@ def create_app(
                 if tier.lower() not in TIERS:
                     raise HTTPException(422, f"invalid tier for role {role}: {tier}")
             updates["role_tiers"] = json.dumps(pairs) if isinstance(raw, dict) else str(raw or "")
+
+        if "role_tool_budgets" in body:
+            raw = body.get("role_tool_budgets")
+            pairs = _parse_kv(raw)
+            clean_budgets: dict[str, str] = {}
+            for role, val_str in pairs.items():
+                if not val_str:
+                    continue
+                try:
+                    val = int(val_str)
+                except ValueError as exc:
+                    raise HTTPException(422, f"invalid tool budget for role {role}: {val_str}") from exc
+                if val < 1:
+                    raise HTTPException(422, f"tool budget for role {role} must be >= 1")
+                clean_budgets[role] = str(val)
+            updates["role_tool_budgets"] = (
+                json.dumps(clean_budgets) if isinstance(raw, dict) else str(raw or "")
+            )
 
         if "tier_models" in body:
             raw = body.get("tier_models")

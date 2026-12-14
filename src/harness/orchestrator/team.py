@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ..config import resolve_role_model
+from ..config import resolve_role_model, resolve_role_tool_budget
 from ..experiments.runner import ExperimentRunner, SpikeSpec
 from ..observability.errors import capture_exception
 from ..phases.base import EXPERTS_BY_NAME, ExpertSpec, RunContext, verbatim_block
@@ -288,7 +288,7 @@ class TeamManager:
     def _make_handler(self, th: ExpertThread):
         async def handle(name: str, args: dict[str, Any]) -> Any:
             th._turn_calls += 1
-            limit = max(1, int(getattr(self.ctx.settings, "max_expert_tool_calls", MAX_EXPERT_TOOL_ROUNDS)))
+            limit = resolve_role_tool_budget(self.ctx.settings, th.role)
             elapsed = time.monotonic() - th._turn_t0
             remaining = limit - th._turn_calls
             hint = " — wrap up and write your board note soon" if 0 <= remaining <= 3 else ""
@@ -539,7 +539,7 @@ class TeamManager:
             extra_builtins=expert_extra_builtins(role),
             owned_files=norm_owned,
             read_roots=read_roots,
-            max_tool_calls=max(1, int(getattr(self.ctx.settings, "max_expert_tool_calls", MAX_EXPERT_TOOL_ROUNDS))),
+            max_tool_calls=resolve_role_tool_budget(self.ctx.settings, role),
         )
         if task_id:
             try:

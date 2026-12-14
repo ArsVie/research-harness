@@ -146,6 +146,7 @@ class Settings:
     tier_deep: str = ""
     tier_models: str = ""
     role_tiers: str = ""
+    role_tool_budgets: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -214,6 +215,24 @@ def resolve_role_tier(settings: Settings, role: str) -> str:
         if (chosen := overrides.get(key, "").lower()) in TIERS:
             return chosen
     return DEFAULT_ROLE_TIERS.get(canonical, "balanced")
+
+
+def resolve_role_tool_budget(settings: Settings, role: str) -> int:
+    """Resolve max tool calls for a role, falling back to max_steps (orchestrator) or max_expert_tool_calls."""
+    raw_role = (role or "").strip().lower()
+    canonical = _ROLE_ALIASES.get(raw_role, raw_role)
+    overrides = _parse_kv_map(getattr(settings, "role_tool_budgets", ""))
+    for key in (raw_role, canonical):
+        if raw_val := overrides.get(key):
+            try:
+                parsed = int(raw_val)
+                if parsed >= 1:
+                    return parsed
+            except ValueError:
+                pass
+    if canonical == "orchestrator":
+        return max(1, int(getattr(settings, "max_steps", 80)))
+    return max(1, int(getattr(settings, "max_expert_tool_calls", 30)))
 
 
 def _raw_tier_model(settings: Settings, tier: str) -> str:

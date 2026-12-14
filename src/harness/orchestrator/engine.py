@@ -16,7 +16,7 @@ from typing import Any
 from ..audit.auditor import Auditor
 from ..audit.friction import run_friction_audit
 from ..audit.rules import validate_response
-from ..config import Settings, escalate_tier, resolve_role_model, resolve_role_tier
+from ..config import Settings, escalate_tier, resolve_role_model, resolve_role_tier, resolve_role_tool_budget
 from ..hooks.registry import HookRegistry
 from ..memory.store import MemoryStore
 from ..observability.errors import capture_exception
@@ -147,7 +147,11 @@ class StreamingOrchestrator:
 
         if self.pending_rerun and (pending_stage := str(self.pending_rerun.get("from") or "")):
             self._stage_failures.pop(pending_stage, None)
-        step_budget = self.settings.max_steps if max_steps is None else max_steps
+        step_budget = (
+            resolve_role_tool_budget(self.settings, "orchestrator")
+            if max_steps is None
+            else max_steps
+        )
 
         async def work() -> None:
             async with self._turn_lock:
