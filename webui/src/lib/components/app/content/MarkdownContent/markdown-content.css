@@ -125,7 +125,7 @@
 
 /* Links */
 .markdown-content :global(a) {
-	color: var(--action-primary);
+	color: #2563eb;
 	text-decoration: underline;
 	text-underline-offset: 2px;
 	transition: color 0.2s ease;
@@ -133,9 +133,19 @@
 	word-break: break-all;
 }
 
+.markdown-content:global(.dark) :global(a),
+:global(.dark) .markdown-content :global(a) {
+	color: #60a5fa;
+}
+
 @media (hover: hover) and (pointer: fine) {
 	.markdown-content :global(a:hover) {
-		color: var(--action-primary);
+		color: #1d4ed8;
+	}
+
+	.markdown-content:global(.dark) :global(a:hover),
+	:global(.dark) .markdown-content :global(a:hover) {
+		color: #93c5fd;
 	}
 }
 
