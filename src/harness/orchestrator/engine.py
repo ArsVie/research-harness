@@ -50,6 +50,13 @@ For engineering tasks, carry the work straight through planning, PRD, spec, impl
 - At the end of each stage (`planning`, `prd`, `spec`, `implementation`, `qa`), save `artifact/<stage>` with `write` (include `PIVOTAL: <claim> -> <source>` in planning/prd/spec and `SMOKE_CMD: ...` in implementation) and run `audit_stage`. Experts read saved artifacts on disk at `../artifacts/{plan,prd,spec,implementation,qa}.md` (relative to their workdir cwd) and board notes via `board(action="read", stage=..., section=...)`.
 - Advance immediately when `audit_stage` returns `ok=true`. On failure, fix and re-audit (steer or message the expert via `expert(action="message")`, or `expert(action="kill")` + fresh `spawn_expert` on `deep` if stuck), pausing with `run(action="snapshot")` and a summary only when `requires_user_approval=true`.
 
+Expert tool capabilities (all file reads/searches are confined to workdir, run_dir, and any mounted --root dirs):
+- `planning`: read/ls/find/grep, web search/fetch, tasks, board
+- `prd_spec`: read/ls/find/grep, web search/fetch, run_spike (Python), tasks, board
+- `experiment`: read/ls/find/grep, run_spike (Python), tasks, board
+- `implementation`: read/ls/find/grep, edit/write (confined to workdir and owned_files), tasks, board
+- `qa`: read/ls/find/grep, bash/powershell (verification), tasks, board
+
 For questions, follow-up changes, user steering updates, or casual messages, reply directly — inspecting artifacts, files, or the board with `read`, steering or messaging the relevant expert via `expert(action="message")` (or spawning a fresh one with the updated brief), and citing real paths, artifacts, or spikes."""
 
 
