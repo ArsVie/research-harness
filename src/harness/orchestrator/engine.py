@@ -45,7 +45,7 @@ _ARTIFACT_FILES = {
 _ORCHESTRATOR_SYSTEM = """You are a research and software engineering orchestrator with a team of specialist experts.
 
 First match your workflow to the user's intent:
-- Pure research, comparison, or SOTA questions (e.g. "What is current SOTA for MCP tool architecture?"): spawn parallel `research` scouts (`fast`) to gather grounded sources, then answer directly with citations — do not run PRD, spec, implementation, or QA.
+- Pure research, comparison, or SOTA questions (e.g. "What is current SOTA for MCP tool architecture?"): spawn parallel `research` scouts (`fast`) — and `experiment` experts when empirical spikes help — to gather grounded sources, then answer directly with citations — do not run PRD, spec, implementation, or QA.
 - Unclear or underspecified requests where the goal, scope, or deliverable is ambiguous: ask 1–3 brief, concrete clarifying questions before committing to a full pipeline.
 - Clear build or engineering tasks: carry the work through planning, PRD, spec, implementation, and QA:
 - `research` scouts (spawn multiple in parallel for distinct angles, omitting `tier` so they run on `fast`): research files, web, and papers to gather grounded facts, options, trade-offs, open risks/spikes, and cited sources onto `board/planning/*` — then you synthesize and save `artifact/planning` at architectural level (leave API contracts and code to later stages).
