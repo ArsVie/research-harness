@@ -129,6 +129,13 @@
 		return 'Optional custom /v1 endpoint';
 	}
 
+	function tierEffortDefaultLabel(tier: string): string {
+		if (thinkingEffort) return `Global (${thinkingEffort})`;
+		const resolved = cfg?.tier_efforts?.[tier];
+		if (resolved) return `Default (${resolved})`;
+		return 'Model default';
+	}
+
 	function hydrate(config: FullConfig): void {
 		const known = KNOWN_PROVIDERS.includes(config.provider);
 		providerChoice = known ? config.provider : 'custom';
@@ -296,7 +303,7 @@
 							onchange={(event) => (thinkingEffort = event.currentTarget.value)}
 						>
 							{#each EFFORTS as effort (effort)}
-								<option value={effort}>{effort || 'default'}</option>
+								<option value={effort}>{effort || 'Per-tier / model default'}</option>
 							{/each}
 						</select>
 					</label>
@@ -346,19 +353,19 @@
 
 				<Separator class="my-1" />
 
-				<p class="text-caption text-muted-foreground">Tier → model override</p>
+				<p class="text-caption text-muted-foreground">Tier → model override (blank uses main Model)</p>
 				<div class="grid gap-2 sm:grid-cols-3">
 					<label class="flex flex-col gap-1 text-caption text-muted-foreground">
 						fast
-						<Input bind:value={tierFast} placeholder={cfg?.tier_models?.fast ?? 'inherit'} />
+						<Input bind:value={tierFast} placeholder={cfg?.tier_models?.fast ?? 'Use main model'} />
 					</label>
 					<label class="flex flex-col gap-1 text-caption text-muted-foreground">
 						balanced
-						<Input bind:value={tierBalanced} placeholder={cfg?.tier_models?.balanced ?? 'inherit'} />
+						<Input bind:value={tierBalanced} placeholder={cfg?.tier_models?.balanced ?? 'Use main model'} />
 					</label>
 					<label class="flex flex-col gap-1 text-caption text-muted-foreground">
 						deep
-						<Input bind:value={tierDeep} placeholder={cfg?.tier_models?.deep ?? 'inherit'} />
+						<Input bind:value={tierDeep} placeholder={cfg?.tier_models?.deep ?? 'Use main model'} />
 					</label>
 				</div>
 
@@ -373,7 +380,7 @@
 								onchange={(event) => setTierEffort(tier, event.currentTarget.value)}
 							>
 								{#each EFFORTS as effort (effort)}
-									<option value={effort}>{effort || 'inherit'}</option>
+									<option value={effort}>{effort || tierEffortDefaultLabel(tier)}</option>
 								{/each}
 							</select>
 						</label>
