@@ -1,0 +1,220 @@
+"""Independent stage auditor: deterministic rules first, then one read-only LLM sweep."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ..config import resolve_role_model
+from .rules import check_stage_deterministic
+
+_FINDING = re.compile(r"^\s*(planning|prd_spec|implementation|qa)\s*:\s*(.+)$", re.I)
+_FINDING_TIER = re.compile(
+    r"^\s*(planning|prd_spec|implementation|qa)\s*\|\s*(BLOCK|WARN)\s*\|\s*(.+)$", re.I
+)
+_STAGE_BLOCK = re.compile(r"^\s*BLOCK\s*\|\s*([^|]+?)(?:\s*\|\s*FIX:\s*(.+))?$", re.I)
+_STAGE_WARN = re.compile(r"^\s*WARN\s*\|\s*(.+)$", re.I)
+_STAGE_SYSTEM = """You are an independent stage auditor. Judge the supplied stage artifact against the verbatim user request, evidence excerpts, and spike outputs.
+Reply PASS if it holds; otherwise output one line per finding:
+BLOCK | <concrete defect> | FIX: <exact actionable fix instruction for the producer>
+WARN | <minor caveat>
+Use BLOCK for (a) PIVOTAL claims unsupported by or contradicting their cited source/spike excerpt, or (b) concrete verbatim user requirements missing or broken."""
+
+
+@dataclass
+class AuditVerdict:
+    ok: bool
+    phase: str
+    violations: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    llm_notes: str = ""
+    rerun_from: str | None = None
+    cascade: bool = True
+    fix_prompt: str = ""
+    deterministic_ok: bool = True
+
+
+class Auditor:
+    def __init__(
+        self,
+        session_factory: Any,
+        settings: Any,
+        events: Any,
+        wire: Any = None,
+    ) -> None:
+        self.session_factory = session_factory
+        self.settings = settings
+        self.events = events
+        self.wire = wire
+
+    async def audit_stage(
+        self,
+        stage: str,
+        *,
+        user_prompt: str,
+        artifacts: dict[str, str],
+        workdir: Path,
+        known_sources: set[str] | None = None,
+        roots: list[Path] | None = None,
+        extracts: dict[str, str] | None = None,
+        evidence_block: str = "",
+        spike_summaries: list[str] | None = None,
+        parent_id: str | None = None,
+    ) -> AuditVerdict:
+        violations, warnings = check_stage_deterministic(
+            stage,
+            user_prompt=user_prompt,
+            artifacts=artifacts,
+            workdir=workdir,
+            known_sources=known_sources,
+            roots=roots,
+            extracts=extracts,
+            evidence_block=evidence_block,
+            smoke_timeout_s=float(getattr(self.settings, "smoke_timeout_s", 60.0)),
+        )
+        if violations:
+            hint = (
+                f"\nNote: call write(target='artifact/{stage}', content=...) before audit_stage(stage={stage!r})."
+                if any("artifact is missing" in v for v in violations)
+                else ""
+            )
+            fix_prompt = (
+                f"Fix these deterministic validation failures in stage '{stage}':\n"
+                + "\n".join(f"- {v}" for v in violations)
+                + hint
+            )
+            verdict = AuditVerdict(
+                ok=False,
+                phase=stage,
+                violations=violations,
+                warnings=warnings,
+                llm_notes="",
+                rerun_from=stage,
+                cascade=stage in {"implementation", "qa"},
+                fix_prompt=fix_prompt,
+                deterministic_ok=False,
+            )
+            self._emit_stage(verdict, parent_id)
+            return verdict
+
+        notes = ""
+        fixes: list[str] = []
+        if self.session_factory and getattr(self.settings, "llm_audit", True):
+            notes = await self._llm_stage_audit(
+                stage, user_prompt, artifacts, workdir, evidence_block, spike_summaries
+            )
+            for line in notes.splitlines():
+                if match := _STAGE_BLOCK.match(line):
+                    reason = match.group(1).strip()
+                    violations.append(f"llm: {reason}")
+                    fixes.append(f"- {match.group(2).strip()}" if match.group(2) else f"- {reason}")
+                elif match := _STAGE_WARN.match(line):
+                    warnings.append(f"llm: {match.group(1).strip()}")
+                elif match := _FINDING_TIER.match(line):
+                    tier, reason = match.group(2).upper(), match.group(3).strip()
+                    if tier == "BLOCK":
+                        violations.append(f"llm: {reason}")
+                        fixes.append(f"- {reason}")
+                    else:
+                        warnings.append(f"llm: {reason}")
+                elif match := _FINDING.match(line):
+                    violations.append(f"llm: {match.group(2).strip()}")
+                    fixes.append(f"- {match.group(2).strip()}")
+
+        fix_prompt = "\n".join(fixes)
+        verdict = AuditVerdict(
+            ok=not violations,
+            phase=stage,
+            violations=violations,
+            warnings=warnings,
+            llm_notes=notes,
+            rerun_from=stage if violations else None,
+            cascade=True,
+            fix_prompt=fix_prompt,
+            deterministic_ok=True,
+        )
+        self._emit_stage(verdict, parent_id)
+        return verdict
+
+    def _emit_stage(self, verdict: AuditVerdict, parent_id: str | None) -> None:
+        payload = {
+            "ok": verdict.ok,
+            "violations": verdict.violations,
+            "warnings": verdict.warnings,
+            "llm_notes": verdict.llm_notes,
+            "rerun_from": verdict.rerun_from,
+            "cascade": verdict.cascade,
+            "fix_prompt": verdict.fix_prompt,
+            "deterministic_ok": verdict.deterministic_ok,
+        }
+        self.events.append(
+            "audit/verdict", phase=verdict.phase, agent="auditor", parent_id=parent_id, data=payload
+        )
+        self.events.append(
+            "stage/audit",
+            phase=verdict.phase,
+            agent="auditor",
+            parent_id=parent_id,
+            data={"stage": verdict.phase, **payload},
+        )
+
+    async def _llm_stage_audit(
+        self,
+        stage: str,
+        user_prompt: str,
+        artifacts: dict[str, str],
+        workdir: Path,
+        evidence_block: str = "",
+        spike_summaries: list[str] | None = None,
+    ) -> str:
+        keys = (
+            ("prd", "prd_spec")
+            if stage == "prd"
+            else ("spec", "prd_spec")
+            if stage == "spec"
+            else (stage,)
+        )
+        body = next((artifacts[k] for k in keys if k in artifacts), "")
+        trimmed = body.strip()
+        if len(trimmed) > 24000:
+            trimmed = trimmed[:24000] + "\n... [truncated by auditor view]"
+        parts = [
+            f"## Stage: {stage}",
+            "## Verbatim user request",
+            user_prompt,
+            f"## Stage artifact ({stage})",
+            trimmed or "(missing)",
+        ]
+        if stage == "implementation":
+            files = (
+                sorted(
+                    str(p.relative_to(workdir))
+                    for p in workdir.rglob("*")
+                    if p.is_file() and "__pycache__" not in p.parts
+                )
+                if workdir.is_dir()
+                else []
+            )
+            parts.append("## Workdir files\n" + ("\n".join(files) or "(none)"))
+        parts.append(f"## Web evidence excerpts\n{evidence_block[:6000] or '(none)'}")
+        parts.append("## Spike summaries\n" + ("\n".join(spike_summaries) if spike_summaries else "(none)"))
+        parts.append("Judge only this stage. Reply PASS, or BLOCK/WARN lines as instructed.")
+        prompt = "\n".join(parts)
+        _, model = resolve_role_model(self.settings, "auditor")
+        session = self.session_factory(
+            self.settings,
+            role="auditor",
+            system_prompt=_STAGE_SYSTEM,
+            model=model,
+            read_only=True,
+            no_tools=True,
+        )
+        try:
+            reply = "".join([delta.text async for delta in session.stream_send(prompt) if delta.kind == "text"])
+        finally:
+            await session.aclose()
+        if self.wire:
+            self.wire.save("auditor", f"audit:{stage}", prompt, reply)
+        return reply

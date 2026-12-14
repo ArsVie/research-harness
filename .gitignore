@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+.dev.vars
+
+webui/node_modules/
+webui/.svelte-kit/
+webui/test-results/
+webui/dev-dist/
